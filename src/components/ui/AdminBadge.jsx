@@ -1,0 +1,6 @@
+import { Shield } from 'lucide-react';
+import { Badge } from './Badge';
+
+export function AdminBadge() {
+  return <Badge variant="accent" icon={Shield} className="shrink-0 leading-4">Admin</Badge>;
+}

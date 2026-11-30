@@ -9,6 +9,8 @@ import { createDiscussions } from './discussions.js';
 import { createModeration } from './moderation.js';
 import { createStory, updateStory } from './adminCatalog.js';
 import { createProfiles } from './profiles.js';
+import { withTransaction } from './db.js';
+import { getLinkedChapters } from '../src/data/chapterLinks.js';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const validStoryId = (id) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && id.length <= 80;
@@ -83,6 +85,41 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   });
 
   api.use('/library', requireUser);
+  api.get('/library/history/recent', async (request, response) => {
+    const [entries] = await database.execute(
+      `SELECT s.id AS storyId, s.title, h.chapter, h.opened_at AS openedAt
+       FROM reading_history AS h JOIN stories AS s ON s.id = h.story_id
+       WHERE h.user_id = ? ORDER BY h.opened_at DESC, h.story_id, h.chapter DESC LIMIT 20`,
+      [request.user.id]
+    );
+    response.json({ entries });
+  });
+  api.post('/library/:id/open', async (request, response) => {
+    const { id } = request.params;
+    const { chapter } = request.body ?? {};
+    if (!validStoryId(id) || !Number.isInteger(chapter) || chapter < 1 || chapter > 4294967295) {
+      return response.status(400).json({ error: 'Choose a linked chapter.' });
+    }
+    const [sources] = await database.execute('SELECT provider, url FROM reading_sources WHERE story_id = ?', [id]);
+    const chapters = getLinkedChapters(id, sources.filter(({ url }) => isReadingUrl(url)));
+    if (!chapters.some(({ number }) => number === chapter)) {
+      return response.status(404).json({ error: 'This chapter link is unavailable.' });
+    }
+
+    await withTransaction(database, async (connection) => {
+      const params = [request.user.id, id, chapter];
+      await connection.execute(
+        `INSERT INTO reading_progress (user_id, story_id, chapter) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE chapter = GREATEST(chapter, ?), updated_at = CURRENT_TIMESTAMP(3)`,
+        [...params, chapter]
+      );
+      await connection.execute(
+        `INSERT INTO reading_history (user_id, story_id, chapter) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE opened_at = CURRENT_TIMESTAMP(3)`, params
+      );
+    });
+    response.status(204).end();
+  });
   api.delete('/library/:id', async (request, response) => {
     const { id } = request.params;
     if (!validStoryId(id)) return response.status(404).json({ error: 'Story not found.' });

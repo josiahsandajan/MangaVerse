@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BookMarked, BookPlus, ChevronDown, LogOut, Shield, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { AdminBadge } from '../ui/AdminBadge';
 
 export function UserMenu() {
   const { user, loading, signOut } = useAuth();
@@ -89,9 +90,9 @@ export function UserMenu() {
             <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mv-accent)] font-[family-name:var(--font-heading)] text-base font-bold text-[var(--mv-on-accent)]">
               {initials}
             </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-[var(--mv-text-primary)]">{user.username}</p>
-              <p className="mt-0.5 text-xs capitalize text-[var(--mv-text-secondary)]">{user.role ?? 'reader'} account</p>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="min-w-0 wrap-anywhere text-sm font-bold text-[var(--mv-text-primary)]">{user.username}</p>
+              {user.role === 'admin' && <AdminBadge />}
             </div>
           </div>
           <Link to={`/profile/${encodeURIComponent(user.username)}`} onClick={() => setOpen(false)}

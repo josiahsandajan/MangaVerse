@@ -2,10 +2,10 @@ import { Router } from 'express';
 
 const PAGE_SIZE = 10;
 const REVIEW_COLUMNS = `r.user_id AS userId, u.username, r.rating, r.body,
-  r.contains_spoilers AS containsSpoilers, r.updated_at AS updatedAt`;
+  r.contains_spoilers AS containsSpoilers, r.updated_at AS updatedAt, (u.role = 'admin') AS isAdmin`;
 
 function presentReview(row) {
-  return { ...row, containsSpoilers: Boolean(row.containsSpoilers) };
+  return { ...row, containsSpoilers: Boolean(row.containsSpoilers), isAdmin: Boolean(row.isAdmin) };
 }
 
 export function createReviews(database, { readUser, requireUser, validStoryId }) {

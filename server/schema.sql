@@ -56,6 +56,17 @@ CREATE TABLE IF NOT EXISTS reading_progress (
   FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS reading_history (
+  user_id INT UNSIGNED NOT NULL,
+  story_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  chapter INT UNSIGNED NOT NULL,
+  opened_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, story_id, chapter),
+  INDEX (user_id, opened_at),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS story_reviews (
   user_id INT UNSIGNED NOT NULL,
   story_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

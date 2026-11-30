@@ -86,6 +86,7 @@ function StoryProgress({ story }) {
 export default function StoryPage() {
   const { id } = useParams();
   const { user } = useAuth();
+  const [progressVersion, setProgressVersion] = useState(0);
   const { data, loading, error, retry } = useApiData(`/stories/${encodeURIComponent(id)}`);
   const story = data?.story;
   useEffect(() => {
@@ -141,8 +142,9 @@ export default function StoryPage() {
           </header>
           <div className="col-span-2 space-y-5 sm:col-span-1 sm:col-start-2">
             {story.description && <p className="max-w-prose leading-relaxed">{story.description}</p>}
-            <StoryReading story={story} />
-            <StoryProgress key={`${story.id}:${user?.id ?? 'guest'}`} story={story} />
+            <StoryReading key={`${story.id}:${user?.id ?? 'guest'}`} story={story} trackProgress={Boolean(user)}
+              onProgressRecorded={() => setProgressVersion((version) => version + 1)} />
+            <StoryProgress key={`${story.id}:${user?.id ?? 'guest'}:${progressVersion}`} story={story} />
             <StoryReviews key={`reviews:${story.id}:${user?.id ?? 'guest'}`} storyId={story.id} />
             <StoryDiscussion key={`discussion:${story.id}`} story={story} />
           </div>

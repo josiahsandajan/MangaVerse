@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../data/api';
 import { getLinkedChapters } from '../../data/chapterLinks';
 import { useApiData } from '../../hooks/useApiData';
+import { AdminBadge } from '../ui/AdminBadge';
 import { Button } from '../ui/Button';
 import { RequestError } from '../ui/RequestError';
 import { Select } from '../ui/Select';
@@ -125,8 +126,9 @@ function DiscussionThread({ storyId, chapter }) {
               {thread.data.comments.map((comment) => (
                 <li key={comment.id} className="space-y-2 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold">
+                    <h3 className="flex flex-wrap items-center gap-2 text-sm font-bold">
                       <Link to={`/profile/${encodeURIComponent(comment.username)}`} className="hover:underline">{comment.username}</Link>
+                      {comment.isAdmin && <AdminBadge />}
                     </h3>
                     {(isAdmin || comment.userId === auth.user?.id) && (
                       <Button size="sm" variant="ghost" disabled={pending !== null}

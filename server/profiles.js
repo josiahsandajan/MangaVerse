@@ -9,12 +9,14 @@ export function createProfiles(database, requireUser) {
       return response.status(404).json({ error: 'Profile not found.' });
     }
     const [[row]] = await database.execute(
-      `SELECT u.username, u.created_at AS joinedAt, p.bio
+      `SELECT u.username, u.created_at AS joinedAt, p.bio, (u.role = 'admin') AS isAdmin
        FROM users AS u LEFT JOIN user_profiles AS p ON p.user_id = u.id WHERE u.username = ?`,
       [username]
     );
     if (!row) return response.status(404).json({ error: 'Profile not found.' });
-    response.json({ profile: { username: row.username, bio: row.bio ?? '', joinedAt: row.joinedAt } });
+    response.json({
+      profile: { username: row.username, bio: row.bio ?? '', joinedAt: row.joinedAt, isAdmin: Boolean(row.isAdmin) },
+    });
   });
 
   router.put('/me/bio', requireUser, async (request, response) => {

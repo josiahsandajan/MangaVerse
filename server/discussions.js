@@ -49,7 +49,7 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
     const user = await readUser(request);
     const [rows] = await database.execute(
       `SELECT c.id, c.user_id AS userId, u.username, c.body, c.contains_spoilers AS containsSpoilers,
-        c.created_at AS createdAt,
+        c.created_at AS createdAt, (u.role = 'admin') AS isAdmin,
         (SELECT COUNT(*) FROM discussion_comment_votes AS v WHERE v.comment_id = c.id) AS helpfulCount,
         EXISTS(SELECT 1 FROM discussion_comment_votes AS v WHERE v.comment_id = c.id AND v.user_id = ?) AS viewerVoted
        FROM discussion_comments AS c JOIN users AS u ON u.id = c.user_id
@@ -58,6 +58,7 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
     );
     const comments = rows.slice(0, PAGE_SIZE).map((row) => ({
       ...row, containsSpoilers: Boolean(row.containsSpoilers), viewerVoted: Boolean(row.viewerVoted),
+      isAdmin: Boolean(row.isAdmin),
     }));
     response.json({ comments, nextCursor: rows.length > PAGE_SIZE ? comments.at(-1).id : null });
   });

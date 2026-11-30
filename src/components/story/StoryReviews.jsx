@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../data/api';
 import { useApiData } from '../../hooks/useApiData';
+import { AdminBadge } from '../ui/AdminBadge';
 import { Button } from '../ui/Button';
 import { RequestError } from '../ui/RequestError';
 import { Select } from '../ui/Select';
@@ -126,9 +127,10 @@ export function StoryReviews({ storyId }) {
               {data.reviews.map((review) => (
                 <li key={review.userId} className="space-y-2 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <h3 className="font-bold">
+                    <h3 className="flex flex-wrap items-center gap-2 font-bold">
                       <Link to={`/profile/${encodeURIComponent(review.username)}`} className="hover:underline">{review.username}</Link>
-                      {review.userId === auth.user?.id ? ' (you)' : ''}
+                      {review.isAdmin && <AdminBadge />}
+                      {review.userId === auth.user?.id && <span>(you)</span>}
                     </h3>
                     <span className="inline-flex items-center gap-1 font-medium" aria-label={`${review.rating} out of 5`}>
                       <Star className="size-4 text-[var(--mv-warning-text)]" aria-hidden="true" /> {review.rating}/5

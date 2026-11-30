@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Pencil } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { AdminBadge } from '../components/ui/AdminBadge';
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
 import { RequestError } from '../components/ui/RequestError';
@@ -44,7 +45,10 @@ function ProfileDetails({ profile, isOwner }) {
           {profile.username.slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="wrap-anywhere text-2xl font-extrabold sm:text-3xl">{profile.username}</h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="min-w-0 wrap-anywhere text-2xl font-extrabold sm:text-3xl">{profile.username}</h1>
+            {profile.isAdmin && <AdminBadge />}
+          </div>
           <p className="mt-1 text-sm text-[var(--mv-text-secondary)]">
             Joined <time dateTime={profile.joinedAt}>{joinedFormat.format(new Date(profile.joinedAt))}</time>
           </p>

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { ArrowRight, BookOpen, Bookmark, CheckCircle2, Library, LogOut } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ReadingHistory } from '../components/library/ReadingHistory';
 import { StoryGrid } from '../components/story/StoryGrid';
+import { AdminBadge } from '../components/ui/AdminBadge';
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -111,8 +113,10 @@ function SignedInLibrary({ user, signOut }) {
           </span>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--mv-text-muted)]">Your account</p>
-            <h2 className="truncate font-[family-name:var(--font-heading)] text-lg font-bold text-[var(--mv-text-primary)]">{user.username}</h2>
-            <p className="text-xs capitalize text-[var(--mv-text-secondary)]">{user.role ?? 'reader'} account</p>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="min-w-0 wrap-anywhere font-[family-name:var(--font-heading)] text-lg font-bold text-[var(--mv-text-primary)]">{user.username}</h2>
+              {user.role === 'admin' && <AdminBadge />}
+            </div>
           </div>
         </div>
         <Button variant="outline" loading={signingOut} leftIcon={LogOut} onClick={handleSignOut}>Sign out</Button>
@@ -139,6 +143,7 @@ function SignedInLibrary({ user, signOut }) {
           description="Open a story and save it to your library to start tracking progress."
           action={<Button as={Link} to="/browse">Browse stories</Button>} />
       )}
+      <ReadingHistory />
     </>
   );
 }

@@ -1,9 +1,26 @@
+import { useRef, useState } from 'react';
 import { BookOpen, ExternalLink } from 'lucide-react';
+import { apiRequest } from '../../data/api';
 import { getLinkedChapters } from '../../data/chapterLinks';
 import { Button } from '../ui/Button';
 
-export function StoryReading({ story }) {
+export function StoryReading({ story, trackProgress, onProgressRecorded }) {
   const chapters = getLinkedChapters(story.id, story.sources);
+  const [notice, setNotice] = useState('');
+  const lastRequest = useRef(0);
+
+  async function recordChapter(chapter) {
+    if (!trackProgress) return;
+    const request = ++lastRequest.current;
+    setNotice('');
+    try {
+      await apiRequest(`/library/${encodeURIComponent(story.id)}/open`, { method: 'POST', body: { chapter } });
+      onProgressRecorded();
+      if (request === lastRequest.current) setNotice(`Chapter ${chapter} recorded.`);
+    } catch {
+      if (request === lastRequest.current) setNotice(`Could not record chapter ${chapter}. You can update your progress below.`);
+    }
+  }
 
   return (
     <section aria-labelledby="reading-sources"
@@ -22,10 +39,12 @@ export function StoryReading({ story }) {
       {chapters.length > 0 && (
         <div className="border-t border-[var(--mv-border)] px-5 pb-2 pt-4">
           <h3 className="text-sm font-semibold">Chapter links</h3>
+          {trackProgress && <p className="mt-1 text-xs text-[var(--mv-text-secondary)]">Opening a chapter here records it in your library.</p>}
           <ul className="mt-2 divide-y divide-[var(--mv-border)]">
             {chapters.map(({ number, title, provider, url }) => (
               <li key={url}>
-                <a href={url} target="_blank" rel="noopener noreferrer"
+                <a href={url} target="_blank" rel="noopener noreferrer" onClick={() => recordChapter(number)}
+                  onAuxClick={(event) => { if (event.button === 1) recordChapter(number); }}
                   className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-[var(--mv-surface-subtle)]">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">Chapter {number} · {title}</span>
@@ -37,6 +56,7 @@ export function StoryReading({ story }) {
               </li>
             ))}
           </ul>
+          <p role="status" className={notice ? 'py-2 text-sm text-[var(--mv-text-secondary)]' : 'sr-only'}>{notice}</p>
         </div>
       )}
       {story.sources.length > 0 && (
