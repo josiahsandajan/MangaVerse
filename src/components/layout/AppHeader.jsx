@@ -4,7 +4,6 @@ import { Container } from '../ui/Container';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { DesktopNav } from './DesktopNav';
 import { HeaderSearch } from './HeaderSearch';
-import { NotificationBell } from './NotificationBell';
 import { UserMenu } from './UserMenu';
 
 export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
@@ -48,7 +47,6 @@ export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
         {/* Header actions */}
         <div className="flex items-center gap-1">
           <HeaderSearch />
-          <NotificationBell count={0} />
           <div className="hidden lg:block">
             <ThemeToggle />
           </div>

@@ -47,6 +47,15 @@ export function StoryCard({ story }) {
             style={{ background: story.coverGradient }}
           />
 
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 sm:p-4">
+            <span className="font-[family-name:var(--font-heading)] text-6xl font-extrabold leading-none tracking-[-0.08em] text-white/20 sm:text-7xl">
+              {story.title.slice(0, 1)}
+            </span>
+            <span className="mb-7 max-w-[95%] text-balance font-[family-name:var(--font-heading)] text-lg font-extrabold leading-tight tracking-tight text-white drop-shadow sm:text-xl">
+              {story.title}
+            </span>
+          </div>
+
           {/* Subtle radial highlight */}
           <div
             aria-hidden="true"
@@ -91,19 +100,23 @@ export function StoryCard({ story }) {
           <p className="mt-0.5 truncate text-xs text-[var(--mv-text-secondary)]">
             {story.author}
           </p>
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <Star
-              className="h-3 w-3 shrink-0 fill-[var(--mv-warning)] text-[var(--mv-warning)]"
-              aria-hidden="true"
-            />
-            <span className="text-xs text-[var(--mv-text-muted)]">{story.rating.toFixed(1)}</span>
-            <span className="text-[var(--mv-border-strong)] text-xs" aria-hidden="true">
-              ·
-            </span>
-            <span className="text-xs text-[var(--mv-text-muted)]">
-              {story.chapters.toLocaleString()} ch.
-            </span>
-          </div>
+          {Object.hasOwn(story, 'readingProvider') && (
+            <p className="mt-1.5 text-xs font-medium text-[var(--mv-text-secondary)]">
+              {story.readingProvider ? `Read on ${story.readingProvider}` : 'No reading link'}
+            </p>
+          )}
+          {(story.rating !== null || story.chapters !== null) && (
+            <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--mv-text-muted)]">
+              {story.rating !== null && (
+                <>
+                  <Star className="h-3 w-3 shrink-0 fill-[var(--mv-warning)] text-[var(--mv-warning)]" aria-hidden="true" />
+                  <span>{story.rating.toFixed(1)}</span>
+                </>
+              )}
+              {story.rating !== null && story.chapters !== null && <span aria-hidden="true">·</span>}
+              {story.chapters !== null && <span>{story.chapters.toLocaleString()} ch.</span>}
+            </div>
+          )}
         </div>
       </Link>
     </article>

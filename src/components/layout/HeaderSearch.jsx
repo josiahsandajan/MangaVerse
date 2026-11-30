@@ -6,12 +6,18 @@ export function HeaderSearch() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
+  const triggerRef = useRef(null);
+  const restoreFocus = useRef(false);
   const navigate = useNavigate();
 
   // Focus the input when search opens
   useEffect(() => {
     if (isOpen && inputRef.current) {
       inputRef.current.focus();
+    }
+    if (!isOpen && restoreFocus.current) {
+      restoreFocus.current = false;
+      triggerRef.current?.focus();
     }
   }, [isOpen]);
 
@@ -20,8 +26,7 @@ export function HeaderSearch() {
     if (!isOpen) return;
     function handleKey(e) {
       if (e.key === 'Escape') {
-        setIsOpen(false);
-        setQuery('');
+        handleClose();
       }
     }
     document.addEventListener('keydown', handleKey);
@@ -33,11 +38,11 @@ export function HeaderSearch() {
     const trimmed = query.trim();
     if (!trimmed) return;
     navigate(`/browse?q=${encodeURIComponent(trimmed)}`);
-    setIsOpen(false);
-    setQuery('');
+    handleClose();
   }
 
   function handleClose() {
+    restoreFocus.current = true;
     setIsOpen(false);
     setQuery('');
   }
@@ -48,9 +53,9 @@ export function HeaderSearch() {
         role="search"
         aria-label="Search catalog"
         onSubmit={handleSubmit}
-        className="flex items-center gap-1"
+        className="absolute inset-x-0 top-full flex items-center gap-1 border-b border-[var(--mv-border)] bg-[var(--mv-surface)] p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0"
       >
-        <div className="relative">
+        <div className="relative min-w-0 flex-1">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mv-text-muted)]"
             aria-hidden="true"
@@ -58,11 +63,12 @@ export function HeaderSearch() {
           <input
             ref={inputRef}
             type="search"
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search titles, authors, genres…"
             aria-label="Search catalog"
-            className="h-10 w-32 rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface-subtle)] pl-9 pr-3 text-sm text-[var(--mv-text-primary)] placeholder:text-[var(--mv-text-muted)] outline-none transition-all duration-150 focus:w-40 sm:w-48 sm:focus:w-64 focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)] lg:w-56 lg:focus:w-72"
+            className="h-10 w-full rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface-subtle)] pl-9 pr-3 text-sm text-[var(--mv-text-primary)] placeholder:text-[var(--mv-text-muted)] outline-none focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)] lg:w-56"
           />
         </div>
         <button
@@ -79,6 +85,7 @@ export function HeaderSearch() {
 
   return (
     <button
+      ref={triggerRef}
       type="button"
       onClick={() => setIsOpen(true)}
       aria-label="Open search"

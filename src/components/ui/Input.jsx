@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { forwardRef, useId } from 'react';
 
 const STATUS_BORDER = {
   default:
@@ -9,7 +9,7 @@ const STATUS_BORDER = {
     'border-[var(--mv-success)] focus:border-[var(--mv-success)] focus:ring-2 focus:ring-[var(--mv-success-soft)]',
 };
 
-export function Input({
+export const Input = forwardRef(function Input({
   label,
   helperText,
   error,
@@ -20,7 +20,7 @@ export function Input({
   className = '',
   disabled = false,
   ...props
-}) {
+}, ref) {
   const generatedId = useId();
   const inputId = id || generatedId;
   const messageId = `${inputId}-message`;
@@ -45,6 +45,7 @@ export function Input({
           />
         )}
         <input
+          ref={ref}
           id={inputId}
           disabled={disabled}
           aria-invalid={Boolean(error) || undefined}
@@ -80,4 +81,4 @@ export function Input({
       )}
     </div>
   );
-}
+});

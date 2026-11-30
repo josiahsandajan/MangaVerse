@@ -1,10 +1,9 @@
 import { NavLink } from 'react-router-dom';
-import { BookOpen, Compass, MessageCircle } from 'lucide-react';
+import { BookOpen, Compass } from 'lucide-react';
 
 const NAV_ITEMS = [
   { to: '/browse', label: 'Browse', icon: Compass },
   { to: '/library', label: 'Library', icon: BookOpen },
-  { to: '/community', label: 'Community', icon: MessageCircle },
 ];
 
 export function DesktopNav() {

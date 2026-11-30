@@ -1,23 +1,23 @@
 import { useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import {
   BookMarked,
   BookOpen,
   Compass,
-  MessageCircle,
   X,
 } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useAuth } from '../../context/AuthContext';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 const NAV_ITEMS = [
   { to: '/browse', label: 'Browse', icon: Compass },
   { to: '/library', label: 'Library', icon: BookOpen },
-  { to: '/community', label: 'Community', icon: MessageCircle },
 ];
 
 export function MobileNav({ isOpen, onClose }) {
   const drawerRef = useFocusTrap(isOpen);
+  const { user, loading } = useAuth();
 
   // Close on Escape key
   useEffect(() => {
@@ -113,12 +113,12 @@ export function MobileNav({ isOpen, onClose }) {
         {/* Drawer footer */}
         <div className="shrink-0 border-t border-[var(--mv-border)] px-4 py-4 space-y-3">
           <ThemeToggle showLabel className="w-full justify-between" />
-          <a
-            href="/login"
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-[var(--mv-border-strong)] text-sm font-medium text-[var(--mv-text-primary)] transition-colors duration-150 hover:bg-[var(--mv-surface-subtle)]"
-          >
-            Sign in
-          </a>
+          {!loading && !user && (
+            <Link to="/login" onClick={onClose}
+              className="flex h-10 w-full items-center justify-center rounded-xl border border-[var(--mv-border-strong)] text-sm font-medium text-[var(--mv-text-primary)] transition-colors duration-150 hover:bg-[var(--mv-surface-subtle)]">
+              Sign in
+            </Link>
+          )}
         </div>
       </div>
     </>

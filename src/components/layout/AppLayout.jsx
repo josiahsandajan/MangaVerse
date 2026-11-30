@@ -1,10 +1,34 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { AppHeader } from './AppHeader';
 import { MobileNav } from './MobileNav';
 
 export function AppLayout() {
   const [isMobileNavOpen, setMobileNavOpen] = useState(false);
+  const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+  const mainRef = useRef(null);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    function closeOnDesktop(event) {
+      if (event.matches) setMobileNavOpen(false);
+    }
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
+
+  useEffect(() => {
+    const titles = { '/': 'Discover', '/browse': 'Browse', '/library': 'My library', '/login': 'Sign in', '/register': 'Create an account' };
+    if (!pathname.startsWith('/story/')) {
+      document.title = `${titles[pathname] ?? 'Page not found'} · MangaVerse`;
+    }
+    if (previousPath.current !== pathname) {
+      previousPath.current = pathname;
+      window.scrollTo(0, 0);
+      mainRef.current?.focus({ preventScroll: true });
+    }
+  }, [pathname]);
 
   function toggleMobileNav() {
     setMobileNavOpen((isOpen) => !isOpen);
@@ -20,6 +44,7 @@ export function AppLayout() {
       {/* Main content area — aria-hidden when drawer is open to prevent background interaction */}
       <main
         id="main-content"
+        ref={mainRef}
         tabIndex={-1}
         aria-hidden={isMobileNavOpen || undefined}
         className="flex-1 outline-none"

@@ -224,6 +224,3 @@ export const MOCK_STORIES = [
     isTrending: false,
   },
 ];
-
-export const TRENDING_STORIES = MOCK_STORIES.filter((s) => s.isTrending);
-export const NEW_STORIES = MOCK_STORIES.filter((s) => s.isNew || s.status === 'ongoing').slice(0, 10);
