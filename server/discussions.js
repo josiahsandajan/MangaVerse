@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { getLinkedChapters } from '../src/data/chapterLinks.js';
 import { isReadingUrl } from './catalog.js';
+import { withTransaction } from './db.js';
 
 const PAGE_SIZE = 20;
 const MAX_ID = 4294967295;
@@ -12,7 +13,7 @@ function positiveId(value) {
   return id <= MAX_ID ? id : null;
 }
 
-export function createDiscussions(database, { requireUser, validStoryId }) {
+export function createDiscussions(database, { readUser, requireUser, validStoryId }) {
   const router = Router({ mergeParams: true });
   const limitPosts = rateLimit({
     windowMs: 60_000,
@@ -45,18 +46,54 @@ export function createDiscussions(database, { requireUser, validStoryId }) {
   router.get('/', async (request, response) => {
     const before = request.query.before === undefined ? MAX_ID + 1 : positiveId(request.query.before);
     if (before === null) return response.status(400).json({ error: 'Invalid comment page.' });
+    const user = await readUser(request);
     const [rows] = await database.execute(
       `SELECT c.id, c.user_id AS userId, u.username, c.body, c.contains_spoilers AS containsSpoilers,
-        c.created_at AS createdAt
+        c.created_at AS createdAt,
+        (SELECT COUNT(*) FROM discussion_comment_votes AS v WHERE v.comment_id = c.id) AS helpfulCount,
+        EXISTS(SELECT 1 FROM discussion_comment_votes AS v WHERE v.comment_id = c.id AND v.user_id = ?) AS viewerVoted
        FROM discussion_comments AS c JOIN users AS u ON u.id = c.user_id
        WHERE c.story_id = ? AND c.chapter = ? AND c.id < ? ORDER BY c.id DESC LIMIT ?`,
-      [request.params.id, request.discussionChapter, before, PAGE_SIZE + 1]
+      [user?.id ?? null, request.params.id, request.discussionChapter, before, PAGE_SIZE + 1]
     );
     const comments = rows.slice(0, PAGE_SIZE).map((row) => ({
-      ...row, containsSpoilers: Boolean(row.containsSpoilers),
+      ...row, containsSpoilers: Boolean(row.containsSpoilers), viewerVoted: Boolean(row.viewerVoted),
     }));
     response.json({ comments, nextCursor: rows.length > PAGE_SIZE ? comments.at(-1).id : null });
   });
+
+  async function changeVote(request, response) {
+    const commentId = positiveId(request.params.commentId);
+    if (commentId === null) return response.status(404).json({ error: 'Comment not found.' });
+    const userId = request.user.id;
+    const viewerVoted = request.method === 'PUT';
+    const result = await withTransaction(database, async (connection) => {
+      const [[comment]] = await connection.execute(
+        'SELECT user_id FROM discussion_comments WHERE id = ? AND story_id = ? AND chapter = ? FOR UPDATE',
+        [commentId, request.params.id, request.discussionChapter]
+      );
+      if (!comment) return { status: 404, error: 'Comment not found.' };
+      if (comment.user_id === userId) return { status: 403, error: 'You can vote on comments from other readers.' };
+      if (viewerVoted) {
+        await connection.execute(
+          `INSERT INTO discussion_comment_votes (comment_id, user_id) VALUES (?, ?)
+           ON DUPLICATE KEY UPDATE user_id = discussion_comment_votes.user_id`, [commentId, userId]
+        );
+      } else {
+        await connection.execute(
+          'DELETE FROM discussion_comment_votes WHERE comment_id = ? AND user_id = ?', [commentId, userId]
+        );
+      }
+      const [[{ helpfulCount }]] = await connection.execute(
+        'SELECT COUNT(*) AS helpfulCount FROM discussion_comment_votes WHERE comment_id = ?', [commentId]
+      );
+      return { helpfulCount, viewerVoted };
+    });
+    if (result.error) return response.status(result.status).json({ error: result.error });
+    response.json(result);
+  }
+
+  router.route('/:commentId/vote').put(requireUser, changeVote).delete(requireUser, changeVote);
 
   router.post('/', requireUser, limitPosts, async (request, response) => {
     const { body, containsSpoilers } = request.body ?? {};

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { MessagesSquare } from 'lucide-react';
+import { MessagesSquare, ThumbsUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../data/api';
@@ -9,6 +9,45 @@ import { Button } from '../ui/Button';
 import { RequestError } from '../ui/RequestError';
 import { Select } from '../ui/Select';
 import { Textarea } from '../ui/Textarea';
+
+function HelpfulVote({ comment, path, canVote }) {
+  const [result, setResult] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(null);
+  const { helpfulCount, viewerVoted } = result ?? comment;
+
+  async function changeVote() {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      setResult(await apiRequest(`${path}/${comment.id}/vote`, {
+        method: viewerVoted ? 'DELETE' : 'PUT',
+      }));
+    } catch (requestError) {
+      setError(requestError);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {canVote ? (
+        <Button size="sm" leftIcon={ThumbsUp} variant={viewerVoted ? 'secondary' : 'ghost'}
+          aria-pressed={viewerVoted} aria-busy={pending || undefined}
+          aria-disabled={pending || undefined} onClick={changeVote}>
+          Helpful <span className="tabular-nums">{helpfulCount}</span>
+        </Button>
+      ) : (
+        <span className="inline-flex items-center gap-1.5 text-xs text-[var(--mv-text-secondary)]">
+          <ThumbsUp className="size-3.5" aria-hidden="true" /> {helpfulCount} helpful
+        </span>
+      )}
+      {error && <RequestError error={error} />}
+    </div>
+  );
+}
 
 function DiscussionThread({ storyId, chapter }) {
   const auth = useAuth();
@@ -101,6 +140,8 @@ function DiscussionThread({ storyId, chapter }) {
                       <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{comment.body}</p>
                     </details>
                   ) : <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">{comment.body}</p>}
+                  <HelpfulVote comment={comment} path={path}
+                    canVote={Boolean(auth.user && auth.user.id !== comment.userId)} />
                 </li>
               ))}
             </ul>
@@ -120,6 +161,7 @@ function DiscussionThread({ storyId, chapter }) {
 }
 
 export function StoryDiscussion({ story }) {
+  const { user } = useAuth();
   const [chapter, setChapter] = useState('0');
   const chapters = getLinkedChapters(story.id, story.sources);
   return (
@@ -135,7 +177,7 @@ export function StoryDiscussion({ story }) {
             ...chapters.map(({ number, title }) => ({ value: String(number), label: `Chapter ${number} · ${title}` })),
           ]} />
       )}
-      <DiscussionThread key={chapter} storyId={story.id} chapter={chapter} />
+      <DiscussionThread key={`${chapter}:${user?.id ?? 'guest'}`} storyId={story.id} chapter={chapter} />
     </section>
   );
 }

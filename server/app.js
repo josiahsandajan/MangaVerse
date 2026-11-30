@@ -39,7 +39,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   const { router: auth, requireUser, readUser } = createAuth(database, { limit: authLimit });
   api.use('/auth', auth);
   api.use('/stories/:id/reviews', createReviews(database, { readUser, requireUser, validStoryId }));
-  api.use('/stories/:id/discussions/:chapter', createDiscussions(database, { requireUser, validStoryId }));
+  api.use('/stories/:id/discussions/:chapter', createDiscussions(database, { readUser, requireUser, validStoryId }));
 
   api.get('/health', async (_request, response) => {
     await database.query('SELECT 1 FROM stories LIMIT 1');

@@ -12,7 +12,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Register, sign in, and open story details and external reading links.
 - Save a story to your library and return to the last chapter you recorded.
 - Read public story reviews, or sign in to publish a rating and review with an optional spoiler warning.
-- Join general story discussions and discussions for chapters with direct reading links.
+- Join general story discussions and discussions for chapters with direct reading links. Mark other readers' comments as helpful.
 - Switch between light and dark themes.
 
 The starter catalog includes 16 fictional examples and two titles with external sources. MangaVerse stores catalog metadata, links, and progress. The source sites serve the reading content.
