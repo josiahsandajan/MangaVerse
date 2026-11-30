@@ -1,4 +1,4 @@
-﻿# MangaVerse
+# MangaVerse
 
 A web-based platform for discovering, organizing, tracking, and discussing manga, manhwa, manhua, light novels, and web novels.
 
@@ -6,31 +6,39 @@ A web-based platform for discovering, organizing, tracking, and discussing manga
 
 MangaVerse centralizes different stories and their adaptations into one discovery platform.
 
-## Planned Features
+## What you can do
 
-- Story discovery and search
-- Multiple editions and formats
-- External reading access
-- Personal reading library
-- Reading progress and history
-- Ratings and reviews
-- Community discussions
-- User authentication
-- Administrative content management
+- Browse, search, and filter a MySQL-backed catalog by format and genre.
+- Register, sign in, and open story details and external reading links.
+- Save a story to your library and return to the last chapter you recorded.
+- Switch between light and dark themes.
 
-## Technology Stack
+The starter catalog includes 16 fictional examples and two titles with external sources. MangaVerse stores catalog metadata, links, and progress. The source sites serve the reading content.
 
-- React
-- Vite
-- JavaScript
-- Tailwind CSS
-- Node.js
-- Express.js
-- MySQL
+## Run locally
 
-## Project Status
+Use Node.js 22.12+ and MySQL 8.0+. Create a MySQL database and a dedicated account with access to that database. Keep the MySQL password in a local `.env` file derived from `.env.example`.
 
-Currently in the initial setup and development planning phase.
+```powershell
+npm ci
+Copy-Item .env.example .env
+# Fill in DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD in .env.
+npm run db:setup
+```
+
+Start `npm run dev:api` and `npm run dev` in two terminals, then open the URL printed by Vite. The frontend proxies `/api` to port 3001. Running the database setup again preserves existing accounts, saved progress, and catalog edits.
+
+To demonstrate the project, register an account, search for **One Piece** or **Mother of Learning**, open its reading source, then save a chapter. Open **My library**, sign out, and sign back in to verify the chapter is still there.
+
+## Deploy
+
+Use a Node.js host with HTTPS and a reachable MySQL 8.0+ database. Set the database variables from `.env.example`, set `NODE_ENV=production`, and set `PUBLIC_ORIGIN` to the exact public HTTPS origin. Enable `DB_SSL=true` if the database provider requires TLS with a trusted certificate. Configure `TRUST_PROXY_HOPS` to match the hosting proxy, if any.
+
+1. Install build dependencies with `npm ci --include=dev` and build with `npm run build`.
+2. Run `npm run db:setup` against the deployment database.
+3. Start with `npm start`. Express serves the frontend and API from the same origin. Use `GET /api/health` to check the database connection.
+
+Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. The moderation dashboard, community features, and grouped editions remain planned.
 
 ## Developer
 
