@@ -1,11 +1,9 @@
 import { BookOpen, ExternalLink } from 'lucide-react';
-import { CHAPTER_LINKS } from '../../data/chapterLinks';
+import { getLinkedChapters } from '../../data/chapterLinks';
 import { Button } from '../ui/Button';
 
 export function StoryReading({ story }) {
-  const chapters = (CHAPTER_LINKS.get(story.id) ?? []).filter(({ provider }) =>
-    story.sources.some((source) => source.provider === provider)
-  );
+  const chapters = getLinkedChapters(story.id, story.sources);
 
   return (
     <section aria-labelledby="reading-sources"

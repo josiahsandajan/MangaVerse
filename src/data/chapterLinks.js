@@ -9,3 +9,9 @@ export const CHAPTER_LINKS = new Map([
     { number: 3, title: 'The Bitter Truth', provider: 'Royal Road', url: 'https://www.royalroad.com/fiction/21220/mother-of-learning/chapter/301784/3-the-bitter-truth' },
   ]],
 ]);
+
+export function getLinkedChapters(storyId, sources) {
+  return (CHAPTER_LINKS.get(storyId) ?? []).filter(({ provider }) =>
+    sources.some((source) => source.provider === provider)
+  );
+}

@@ -1,0 +1,86 @@
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { getLinkedChapters } from '../src/data/chapterLinks.js';
+import { isReadingUrl } from './catalog.js';
+
+const PAGE_SIZE = 20;
+const MAX_ID = 4294967295;
+
+function positiveId(value) {
+  if (typeof value !== 'string' || !/^[1-9]\d{0,9}$/.test(value)) return null;
+  const id = Number(value);
+  return id <= MAX_ID ? id : null;
+}
+
+export function createDiscussions(database, { requireUser, validStoryId }) {
+  const router = Router({ mergeParams: true });
+  const limitPosts = rateLimit({
+    windowMs: 60_000,
+    limit: 8,
+    keyGenerator: (request) => String(request.user.id),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many comments. Try again in a minute.' },
+  });
+
+  router.use(async (request, response, next) => {
+    const { id, chapter } = request.params;
+    const number = chapter === '0' ? 0 : positiveId(chapter);
+    if (!validStoryId(id) || number === null) {
+      return response.status(404).json({ error: 'Discussion not found.' });
+    }
+    const [[story]] = await database.execute('SELECT id FROM stories WHERE id = ?', [id]);
+    if (!story) return response.status(404).json({ error: 'Story not found.' });
+    if (number !== 0) {
+      const [sources] = await database.execute('SELECT provider, url FROM reading_sources WHERE story_id = ?', [id]);
+      const chapters = getLinkedChapters(id, sources.filter(({ url }) => isReadingUrl(url)));
+      if (!chapters.some((entry) => entry.number === number)) {
+        return response.status(404).json({ error: 'Chapter discussion not found.' });
+      }
+    }
+    request.discussionChapter = number;
+    next();
+  });
+
+  router.get('/', async (request, response) => {
+    const before = request.query.before === undefined ? MAX_ID + 1 : positiveId(request.query.before);
+    if (before === null) return response.status(400).json({ error: 'Invalid comment page.' });
+    const [rows] = await database.execute(
+      `SELECT c.id, c.user_id AS userId, u.username, c.body, c.contains_spoilers AS containsSpoilers,
+        c.created_at AS createdAt
+       FROM discussion_comments AS c JOIN users AS u ON u.id = c.user_id
+       WHERE c.story_id = ? AND c.chapter = ? AND c.id < ? ORDER BY c.id DESC LIMIT ?`,
+      [request.params.id, request.discussionChapter, before, PAGE_SIZE + 1]
+    );
+    const comments = rows.slice(0, PAGE_SIZE).map((row) => ({
+      ...row, containsSpoilers: Boolean(row.containsSpoilers),
+    }));
+    response.json({ comments, nextCursor: rows.length > PAGE_SIZE ? comments.at(-1).id : null });
+  });
+
+  router.post('/', requireUser, limitPosts, async (request, response) => {
+    const { body, containsSpoilers } = request.body ?? {};
+    const text = typeof body === 'string' ? body.trim() : '';
+    if (!text || text.length > 1000 || typeof containsSpoilers !== 'boolean') {
+      return response.status(400).json({ error: 'Write a comment of 1 to 1,000 characters.' });
+    }
+    const [result] = await database.execute(
+      'INSERT INTO discussion_comments (story_id, chapter, user_id, body, contains_spoilers) VALUES (?, ?, ?, ?, ?)',
+      [request.params.id, request.discussionChapter, request.user.id, text, containsSpoilers]
+    );
+    response.status(201).json({ id: result.insertId });
+  });
+
+  router.delete('/:commentId', requireUser, async (request, response) => {
+    const commentId = positiveId(request.params.commentId);
+    if (commentId === null) return response.status(404).json({ error: 'Comment not found.' });
+    const [result] = await database.execute(
+      'DELETE FROM discussion_comments WHERE id = ? AND story_id = ? AND chapter = ? AND user_id = ?',
+      [commentId, request.params.id, request.discussionChapter, request.user.id]
+    );
+    if (!result.affectedRows) return response.status(404).json({ error: 'Comment not found.' });
+    response.status(204).end();
+  });
+
+  return router;
+}
