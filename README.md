@@ -40,7 +40,7 @@ Use a Node.js host with HTTPS and a reachable MySQL 8.0+ database. Set the datab
 2. Run `npm run db:setup` against the deployment database.
 3. Start with `npm start`. Express serves the frontend and API from the same origin. Use `GET /api/health` to check the database connection.
 
-Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. The moderation dashboard and grouped editions remain planned.
+Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. Administrators can remove any comment from its story or chapter discussion. The moderation dashboard and grouped editions remain planned.
 
 ## Developer
 

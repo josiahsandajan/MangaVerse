@@ -111,9 +111,11 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
   router.delete('/:commentId', requireUser, async (request, response) => {
     const commentId = positiveId(request.params.commentId);
     if (commentId === null) return response.status(404).json({ error: 'Comment not found.' });
+    const { id: userId, role } = request.user;
     const [result] = await database.execute(
-      'DELETE FROM discussion_comments WHERE id = ? AND story_id = ? AND chapter = ? AND user_id = ?',
-      [commentId, request.params.id, request.discussionChapter, request.user.id]
+      `DELETE FROM discussion_comments
+       WHERE id = ? AND story_id = ? AND chapter = ? AND (user_id = ? OR ? = 'admin')`,
+      [commentId, request.params.id, request.discussionChapter, userId, role]
     );
     if (!result.affectedRows) return response.status(404).json({ error: 'Comment not found.' });
     response.status(204).end();

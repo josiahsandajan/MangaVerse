@@ -51,6 +51,7 @@ function HelpfulVote({ comment, path, canVote }) {
 
 function DiscussionThread({ storyId, chapter }) {
   const auth = useAuth();
+  const isAdmin = auth.user?.role === 'admin';
   const path = `/stories/${encodeURIComponent(storyId)}/discussions/${chapter}`;
   const [pages, setPages] = useState([null]);
   const [pending, setPending] = useState(null);
@@ -125,7 +126,7 @@ function DiscussionThread({ storyId, chapter }) {
                 <li key={comment.id} className="space-y-2 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-bold">{comment.username}</h3>
-                    {comment.userId === auth.user?.id && (
+                    {(isAdmin || comment.userId === auth.user?.id) && (
                       <Button size="sm" variant="ghost" disabled={pending !== null}
                         loading={pending === comment.id} onClick={() => {
                           if (window.confirm('Remove this comment?')) changeComment('DELETE', comment.id);
