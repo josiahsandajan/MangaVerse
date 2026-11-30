@@ -125,7 +125,9 @@ function DiscussionThread({ storyId, chapter }) {
               {thread.data.comments.map((comment) => (
                 <li key={comment.id} className="space-y-2 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold">{comment.username}</h3>
+                    <h3 className="text-sm font-bold">
+                      <Link to={`/profile/${encodeURIComponent(comment.username)}`} className="hover:underline">{comment.username}</Link>
+                    </h3>
                     {(isAdmin || comment.userId === auth.user?.id) && (
                       <Button size="sm" variant="ghost" disabled={pending !== null}
                         loading={pending === comment.id} onClick={() => {

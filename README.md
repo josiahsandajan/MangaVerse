@@ -10,6 +10,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 
 - Browse, search, and filter a MySQL-backed catalog by format and genre.
 - Register, sign in, and open story details and external reading links.
+- Open **My profile** from the account menu to edit your public bio. Open other readers' profiles from comments and reviews.
 - Save a story to your library and return to the last chapter you recorded.
 - Read public story reviews, or sign in to publish a rating and review with an optional spoiler warning.
 - Join general story discussions and discussions for chapters with direct reading links. Mark other readers' comments as helpful.

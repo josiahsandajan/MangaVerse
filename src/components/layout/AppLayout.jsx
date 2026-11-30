@@ -25,7 +25,7 @@ export function AppLayout() {
     };
     if (!pathname.startsWith('/story/')) {
       const title = /^\/admin\/stories\/[^/]+\/edit$/.test(pathname) ? 'Edit story' : titles[pathname];
-      document.title = `${title ?? 'Page not found'} · MangaVerse`;
+      document.title = `${title ?? (pathname.startsWith('/profile/') ? 'Reader profile' : 'Page not found')} · MangaVerse`;
     }
     if (previousPath.current !== pathname) {
       previousPath.current = pathname;

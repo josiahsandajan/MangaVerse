@@ -94,8 +94,13 @@ export function UserMenu() {
               <p className="mt-0.5 text-xs capitalize text-[var(--mv-text-secondary)]">{user.role ?? 'reader'} account</p>
             </div>
           </div>
-          <Link to="/library" onClick={() => setOpen(false)}
+          <Link to={`/profile/${encodeURIComponent(user.username)}`} onClick={() => setOpen(false)}
             className="mt-2 flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)]">
+            <UserRound className="h-4 w-4 text-[var(--mv-text-secondary)]" aria-hidden="true" />
+            My profile
+          </Link>
+          <Link to="/library" onClick={() => setOpen(false)}
+            className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)]">
             <BookMarked className="h-4 w-4 text-[var(--mv-text-secondary)]" aria-hidden="true" />
             My library
           </Link>

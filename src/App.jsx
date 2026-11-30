@@ -9,6 +9,7 @@ const BrowsePage = lazy(() => import('./pages/BrowsePage'));
 const StoryPage = lazy(() => import('./pages/StoryPage'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ModerationPage = lazy(() => import('./pages/ModerationPage'));
 const CreateStoryPage = lazy(() => import('./pages/CreateStoryPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -42,6 +43,7 @@ export default function App() {
                 <Route path="/login" element={<AuthPage key="login" />} />
                 <Route path="/register" element={<AuthPage key="register" register />} />
                 <Route path="/library" element={<LibraryPage />} />
+                <Route path="/profile/:username" element={<ProfilePage />} />
                 <Route path="/admin/moderation" element={<ModerationPage />} />
                 <Route path="/admin/stories/new" element={<CreateStoryPage />} />
                 <Route path="/admin/stories/:id/edit" element={<CreateStoryPage edit />} />

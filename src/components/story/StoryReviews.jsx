@@ -126,7 +126,10 @@ export function StoryReviews({ storyId }) {
               {data.reviews.map((review) => (
                 <li key={review.userId} className="space-y-2 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <h3 className="font-bold">{review.username}{review.userId === auth.user?.id ? ' (you)' : ''}</h3>
+                    <h3 className="font-bold">
+                      <Link to={`/profile/${encodeURIComponent(review.username)}`} className="hover:underline">{review.username}</Link>
+                      {review.userId === auth.user?.id ? ' (you)' : ''}
+                    </h3>
                     <span className="inline-flex items-center gap-1 font-medium" aria-label={`${review.rating} out of 5`}>
                       <Star className="size-4 text-[var(--mv-warning-text)]" aria-hidden="true" /> {review.rating}/5
                     </span>

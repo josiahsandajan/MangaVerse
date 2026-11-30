@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { ArrowLeft, Pencil } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { Button } from '../components/ui/Button';
+import { Container } from '../components/ui/Container';
+import { RequestError } from '../components/ui/RequestError';
+import { Textarea } from '../components/ui/Textarea';
+import { useAuth } from '../context/AuthContext';
+import { apiRequest } from '../data/api';
+import { useApiData } from '../hooks/useApiData';
+import NotFoundPage from './NotFoundPage';
+
+const joinedFormat = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function ProfileDetails({ profile, isOwner }) {
+  const [bio, setBio] = useState(profile.bio);
+  const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState('');
+
+  async function save(event) {
+    event.preventDefault();
+    if (pending) return;
+    const fields = new FormData(event.currentTarget);
+    setError(null);
+    setPending(true);
+    try {
+      const result = await apiRequest('/profiles/me/bio', { method: 'PUT', body: { bio: fields.get('bio') } });
+      setBio(result.bio);
+      setEditing(false);
+      setNotice('Bio saved.');
+    } catch (requestError) {
+      setError(requestError);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)]">
+      <header className="flex flex-wrap items-center gap-4 border-b border-[var(--mv-border)] bg-[var(--mv-surface-subtle)] p-5 sm:p-8">
+        <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--mv-accent)] text-2xl font-bold text-[var(--mv-on-accent)]">
+          {profile.username.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="wrap-anywhere text-2xl font-extrabold sm:text-3xl">{profile.username}</h1>
+          <p className="mt-1 text-sm text-[var(--mv-text-secondary)]">
+            Joined <time dateTime={profile.joinedAt}>{joinedFormat.format(new Date(profile.joinedAt))}</time>
+          </p>
+        </div>
+      </header>
+      <section aria-labelledby="profile-bio" className="space-y-3 p-5 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="profile-bio" className="text-lg font-bold">About</h2>
+          {isOwner && !editing && (
+            <Button size="sm" variant="outline" leftIcon={Pencil} onClick={() => {
+              setNotice('');
+              setEditing(true);
+            }}>Edit bio</Button>
+          )}
+        </div>
+        {editing ? (
+          <form className="space-y-3" onSubmit={save}>
+            <Textarea label="Bio" name="bio" defaultValue={bio} maxLength={500} autoFocus disabled={pending}
+              helperText="Your bio is public. Use up to 500 characters." />
+            {error && <RequestError error={error} />}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" loading={pending}>Save bio</Button>
+              <Button variant="ghost" disabled={pending} onClick={() => {
+                setError(null);
+                setEditing(false);
+              }}>Cancel</Button>
+            </div>
+          </form>
+        ) : (
+          <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-[var(--mv-text-secondary)]">
+            {bio || 'No bio yet.'}
+          </p>
+        )}
+        <p role="status" className={notice ? 'text-sm text-[var(--mv-success-text)]' : 'sr-only'}>{notice}</p>
+      </section>
+    </article>
+  );
+}
+
+export default function ProfilePage() {
+  const { username } = useParams();
+  const { user } = useAuth();
+  const { data, loading, error, retry } = useApiData(`/profiles/${encodeURIComponent(username)}`);
+  const profile = data?.profile;
+  const isOwner = Boolean(profile && user?.username.toLowerCase() === profile.username.toLowerCase());
+  if (error?.status === 404) return <NotFoundPage />;
+
+  return (
+    <Container className="space-y-5 py-8 sm:max-w-3xl sm:py-12">
+      <Link to="/browse" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--mv-accent-text)]">
+        <ArrowLeft className="size-4" aria-hidden="true" /> Back to Browse
+      </Link>
+      {loading && <p role="status" className="text-sm">Loading profile.</p>}
+      {error && <RequestError error={error} retry={retry} />}
+      {profile && <ProfileDetails key={`${profile.username}:${isOwner}`} profile={profile} isOwner={isOwner} />}
+    </Container>
+  );
+}
