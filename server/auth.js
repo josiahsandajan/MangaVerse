@@ -71,7 +71,7 @@ export function createAuth(database, { limit = 15 } = {}) {
 
   async function requireUser(request, response, next) {
     request.user = await readUser(request);
-    if (!request.user) return response.status(401).json({ error: 'Sign in to access your library.' });
+    if (!request.user) return response.status(401).json({ error: 'Sign in to continue.' });
     next();
   }
 
@@ -129,5 +129,5 @@ export function createAuth(database, { limit = 15 } = {}) {
     response.clearCookie(COOKIE_NAME, COOKIE_OPTIONS).status(204).end();
   });
 
-  return { router, requireUser };
+  return { router, requireUser, readUser };
 }

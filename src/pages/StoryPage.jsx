@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { StoryReading } from '../components/story/StoryReading';
+import { StoryReviews } from '../components/story/StoryReviews';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
@@ -137,6 +138,7 @@ export default function StoryPage() {
             {story.description && <p className="max-w-prose leading-relaxed">{story.description}</p>}
             <StoryReading story={story} />
             <StoryProgress key={`${story.id}:${user?.id ?? 'guest'}`} story={story} />
+            <StoryReviews key={`reviews:${story.id}:${user?.id ?? 'guest'}`} storyId={story.id} />
           </div>
         </div>
       )}

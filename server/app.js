@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createAuth } from './auth.js';
 import { isReadingUrl, presentStory, STORY_COLUMNS } from './catalog.js';
+import { createReviews } from './reviews.js';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const validStoryId = (id) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && id.length <= 80;
@@ -34,8 +35,9 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
     next();
   });
   api.use(express.json({ limit: '16kb' }));
-  const { router: auth, requireUser } = createAuth(database, { limit: authLimit });
+  const { router: auth, requireUser, readUser } = createAuth(database, { limit: authLimit });
   api.use('/auth', auth);
+  api.use('/stories/:id/reviews', createReviews(database, { readUser, requireUser, validStoryId }));
 
   api.get('/health', async (_request, response) => {
     await database.query('SELECT 1 FROM stories LIMIT 1');

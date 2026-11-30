@@ -11,6 +11,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Browse, search, and filter a MySQL-backed catalog by format and genre.
 - Register, sign in, and open story details and external reading links.
 - Save a story to your library and return to the last chapter you recorded.
+- Read public story reviews, or sign in to publish a rating and review with an optional spoiler warning.
 - Switch between light and dark themes.
 
 The starter catalog includes 16 fictional examples and two titles with external sources. MangaVerse stores catalog metadata, links, and progress. The source sites serve the reading content.
@@ -38,7 +39,7 @@ Use a Node.js host with HTTPS and a reachable MySQL 8.0+ database. Set the datab
 2. Run `npm run db:setup` against the deployment database.
 3. Start with `npm start`. Express serves the frontend and API from the same origin. Use `GET /api/health` to check the database connection.
 
-Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. The moderation dashboard, community features, and grouped editions remain planned.
+Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. The moderation dashboard, discussions, and grouped editions remain planned.
 
 ## Developer
 
