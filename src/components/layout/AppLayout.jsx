@@ -19,7 +19,10 @@ export function AppLayout() {
   }, []);
 
   useEffect(() => {
-    const titles = { '/': 'Discover', '/browse': 'Browse', '/library': 'My library', '/login': 'Sign in', '/register': 'Create an account', '/admin/moderation': 'Moderation' };
+    const titles = {
+      '/': 'Discover', '/browse': 'Browse', '/library': 'My library', '/login': 'Sign in',
+      '/register': 'Create an account', '/admin/moderation': 'Moderation', '/admin/stories/new': 'Add a story',
+    };
     if (!pathname.startsWith('/story/')) {
       document.title = `${titles[pathname] ?? 'Page not found'} · MangaVerse`;
     }

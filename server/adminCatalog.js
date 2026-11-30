@@ -1,0 +1,79 @@
+import { FORMAT_LABELS } from '../src/data/mockStories.js';
+import { isReadingUrl } from './catalog.js';
+import { withTransaction } from './db.js';
+
+const STATUSES = new Set(['ongoing', 'completed', 'hiatus']);
+const DEFAULT_COVER = 'linear-gradient(145deg, #222244, #3f3d75 55%, #6356a0)';
+const MANUAL_STORY_ORDER = 1000;
+
+function text(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function titleSlug(title) {
+  return title.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80).replace(/-$/, '');
+}
+
+export function createStory(database, validStoryId) {
+  return async (request, response) => {
+    const fields = request.body ?? {};
+    const title = text(fields.title);
+    const author = text(fields.author);
+    const id = text(fields.slug) || titleSlug(title);
+    const description = text(fields.description);
+    const { format, status, chapters = null, genres = [] } = fields;
+    const provider = text(fields.provider);
+    const sourceUrl = text(fields.sourceUrl);
+
+    if (!title || title.length > 180 || !author || author.length > 120) {
+      return response.status(400).json({ error: 'Enter a title up to 180 characters and an author up to 120 characters.' });
+    }
+    if (!validStoryId(id)) {
+      return response.status(400).json({ error: 'Enter a URL slug up to 80 characters using lowercase letters, numbers, and single hyphens.' });
+    }
+    if (typeof format !== 'string' || !Object.hasOwn(FORMAT_LABELS, format) || !STATUSES.has(status)) {
+      return response.status(400).json({ error: 'Choose a valid format and publication status.' });
+    }
+    if (description.length > 3000) {
+      return response.status(400).json({ error: 'Keep the synopsis to 3,000 characters or fewer.' });
+    }
+    if (chapters !== null && (!Number.isInteger(chapters) || chapters < 0 || chapters > 4294967295)) {
+      return response.status(400).json({ error: 'Enter a whole chapter count from 0 to 4,294,967,295 or leave it blank.' });
+    }
+    if (!Array.isArray(genres) || genres.length > 10 || genres.some((genre) => !text(genre) || text(genre).length > 40)) {
+      return response.status(400).json({ error: 'Enter up to 10 genres with 40 characters or fewer per genre.' });
+    }
+    let readingUrl = null;
+    if (provider || sourceUrl) {
+      if (!provider || provider.length > 80 || !isReadingUrl(sourceUrl) || fields.freeSource !== true) {
+        return response.status(400).json({ error: 'Enter a provider, an HTTPS reading link, and confirm the link offers free reading.' });
+      }
+      readingUrl = new URL(sourceUrl).href;
+      if (readingUrl.length > 1024) {
+        return response.status(400).json({ error: 'Keep the reading link to 1,024 characters or fewer.' });
+      }
+    }
+
+    try {
+      await withTransaction(database, async (connection) => {
+        await connection.execute(
+          `INSERT INTO stories (id, title, author, format, status, description, cover_gradient, genres, chapters, display_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [id, title, author, format, status, description || null, DEFAULT_COVER,
+            JSON.stringify([...new Set(genres.map(text))]), chapters, MANUAL_STORY_ORDER]
+        );
+        if (readingUrl) {
+          await connection.execute('INSERT INTO reading_sources (story_id, provider, url) VALUES (?, ?, ?)',
+            [id, provider, readingUrl]);
+        }
+      });
+    } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') {
+        return response.status(409).json({ error: 'A story already uses that URL slug. Enter a different slug.' });
+      }
+      throw error;
+    }
+    response.status(201).location(`/api/stories/${id}`).json({ id });
+  };
+}

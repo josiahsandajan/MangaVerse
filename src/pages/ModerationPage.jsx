@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AdminPage } from '../components/layout/AdminPage';
 import { Button } from '../components/ui/Button';
-import { Container } from '../components/ui/Container';
 import { EmptyState } from '../components/ui/EmptyState';
 import { RequestError } from '../components/ui/RequestError';
 import { Select } from '../components/ui/Select';
-import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
 import { useApiData } from '../hooks/useApiData';
 
@@ -119,19 +118,7 @@ function ModerationList() {
 }
 
 export default function ModerationPage() {
-  const { user, loading, error, retry } = useAuth();
   return (
-    <Container className="py-8 sm:max-w-4xl sm:py-12">
-      <h1 className="mb-6 text-3xl font-extrabold sm:text-4xl">Moderation</h1>
-      {error ? <RequestError error={error} retry={retry} /> : loading ? (
-        <p role="status" className="text-sm">Checking administrator access.</p>
-      ) : !user ? (
-        <EmptyState title="Sign in to continue"
-          action={<Button as={Link} to="/login" state={{ returnTo: '/admin/moderation' }}>Sign in</Button>} />
-      ) : user.role === 'admin' ? <ModerationList key={user.id} /> : (
-        <EmptyState title="Administrator access is required"
-          action={<Button as={Link} to="/">Back to Discover</Button>} />
-      )}
-    </Container>
+    <AdminPage title="Moderation"><ModerationList /></AdminPage>
   );
 }

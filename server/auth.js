@@ -75,6 +75,13 @@ export function createAuth(database, { limit = 15 } = {}) {
     next();
   }
 
+  const requireAdmin = [requireUser, (request, response, next) => {
+    if (request.user.role !== 'admin') {
+      return response.status(403).json({ error: 'Administrator access is required.' });
+    }
+    next();
+  }];
+
   router.get('/session', async (request, response) => {
     response.json({ user: await readUser(request) });
   });
@@ -129,5 +136,5 @@ export function createAuth(database, { limit = 15 } = {}) {
     response.clearCookie(COOKIE_NAME, COOKIE_OPTIONS).status(204).end();
   });
 
-  return { router, requireUser, readUser };
+  return { router, requireUser, requireAdmin, readUser };
 }

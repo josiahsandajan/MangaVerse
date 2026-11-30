@@ -7,15 +7,9 @@ function positiveId(value) {
   return /^[1-9]\d{0,9}$/.test(value) && Number(value) <= MAX_ID;
 }
 
-export function createModeration(database, { requireUser, validStoryId }) {
+export function createModeration(database, { requireAdmin, validStoryId }) {
   const router = Router();
-
-  router.use(requireUser, (request, response, next) => {
-    if (request.user.role !== 'admin') {
-      return response.status(403).json({ error: 'Administrator access is required.' });
-    }
-    next();
-  });
+  router.use(requireAdmin);
 
   router.get('/', async (request, response) => {
     const { type = 'comments', page = '1' } = request.query;

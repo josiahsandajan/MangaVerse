@@ -13,7 +13,7 @@ export default function AuthPage({ register = false }) {
   const { user, authenticate } = useAuth();
   const { state } = useLocation();
   const returnTo = state?.returnTo;
-  const destination = typeof returnTo === 'string' && /^\/(library|story\/[a-z0-9-]+)$/.test(returnTo)
+  const destination = typeof returnTo === 'string' && /^\/(library|story\/[a-z0-9-]+|admin\/(moderation|stories\/new))$/.test(returnTo)
     ? returnTo
     : '/browse';
   const [error, setError] = useState(null);
