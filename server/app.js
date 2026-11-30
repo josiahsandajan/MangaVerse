@@ -1,0 +1,141 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { createAuth } from './auth.js';
+import { isReadingUrl, presentStory, STORY_COLUMNS } from './catalog.js';
+
+const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+const validStoryId = (id) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && id.length <= 80;
+
+export function createApp(database, { publicOrigin, trustProxy, authLimit, staticDir = dist } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  if (trustProxy) app.set('trust proxy', trustProxy);
+  app.use((_request, response, next) => {
+    response.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    });
+    next();
+  });
+
+  const api = express.Router();
+  api.use((request, response, next) => {
+    response.set('Cache-Control', 'no-store');
+    if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return next();
+
+    const origin = request.get('origin');
+    const expectedOrigin = publicOrigin ?? `${request.protocol}://${request.get('host')}`;
+    if (request.get('X-MangaVerse-Request') !== '1' || (origin && origin !== expectedOrigin)) {
+      return response.status(403).json({ error: 'This request is not allowed.' });
+    }
+    next();
+  });
+  api.use(express.json({ limit: '16kb' }));
+  const { router: auth, requireUser } = createAuth(database, { limit: authLimit });
+  api.use('/auth', auth);
+
+  api.get('/health', async (_request, response) => {
+    await database.query('SELECT 1 FROM stories LIMIT 1');
+    response.json({ status: 'ok' });
+  });
+
+  api.get('/stories', async (_request, response) => {
+    const [rows] = await database.query(`SELECT ${STORY_COLUMNS} FROM stories AS s ORDER BY s.display_order, s.id`);
+    const [sources] = await database.query(
+      'SELECT story_id, provider, url FROM reading_sources ORDER BY provider'
+    );
+    const providers = new Map();
+    for (const source of sources) {
+      if (!providers.has(source.story_id) && isReadingUrl(source.url)) {
+        providers.set(source.story_id, source.provider);
+      }
+    }
+    response.json({ stories: rows.map((row) => ({
+      ...presentStory(row),
+      readingProvider: providers.get(row.id) ?? null,
+    })) });
+  });
+
+  api.get('/stories/:id', async (request, response) => {
+    const { id } = request.params;
+    if (!validStoryId(id)) return response.status(404).json({ error: 'Story not found.' });
+    const [[story]] = await database.execute(`SELECT ${STORY_COLUMNS} FROM stories AS s WHERE s.id = ?`, [id]);
+    if (!story) return response.status(404).json({ error: 'Story not found.' });
+    const [sources] = await database.execute(
+      'SELECT provider, url FROM reading_sources WHERE story_id = ? ORDER BY provider',
+      [id]
+    );
+    response.json({ story: { ...presentStory(story), sources: sources.filter(({ url }) => isReadingUrl(url)) } });
+  });
+
+  api.use('/library', requireUser);
+  api.delete('/library/:id', async (request, response) => {
+    const { id } = request.params;
+    if (!validStoryId(id)) return response.status(404).json({ error: 'Story not found.' });
+    await database.execute(
+      'DELETE FROM reading_progress WHERE user_id = ? AND story_id = ?',
+      [request.user.id, id]
+    );
+    response.status(204).end();
+  });
+  api.get('/library', async (request, response) => {
+    const [rows] = await database.execute(
+      `SELECT ${STORY_COLUMNS}, p.chapter AS lastChapter, p.updated_at AS updatedAt
+       FROM reading_progress AS p JOIN stories AS s ON s.id = p.story_id
+       WHERE p.user_id = ? ORDER BY p.updated_at DESC, s.id`,
+      [request.user.id]
+    );
+    response.json({ stories: rows.map(presentStory) });
+  });
+
+  api.get('/library/:id', async (request, response) => {
+    const [[progress]] = await database.execute(
+      'SELECT chapter FROM reading_progress WHERE user_id = ? AND story_id = ?',
+      [request.user.id, request.params.id]
+    );
+    response.json({ chapter: progress?.chapter ?? null });
+  });
+
+  api.put('/library/:id', async (request, response) => {
+    const { id } = request.params;
+    const chapter = request.body?.chapter;
+    if (!Number.isInteger(chapter) || chapter < 0 || chapter > 4294967295) {
+      return response.status(400).json({ error: 'Enter a valid whole chapter number.' });
+    }
+    const [[story]] = await database.execute('SELECT chapters FROM stories WHERE id = ?', [id]);
+    if (!story) return response.status(404).json({ error: 'Story not found.' });
+    if (story.chapters !== null && chapter > story.chapters) {
+      return response.status(400).json({ error: `Enter a chapter from 0 to ${story.chapters}.` });
+    }
+    await database.execute(
+      `INSERT INTO reading_progress (user_id, story_id, chapter) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE chapter = ?, updated_at = CURRENT_TIMESTAMP(3)`,
+      [request.user.id, id, chapter, chapter]
+    );
+    response.json({ chapter });
+  });
+
+  api.use((_request, response) => response.status(404).json({ error: 'API endpoint not found.' }));
+  app.use('/api', api);
+
+  const index = path.join(staticDir, 'index.html');
+  if (existsSync(index)) {
+    app.use(express.static(staticDir));
+    app.get('/{*page}', (request, response, next) => {
+      if (path.extname(request.path) || !request.accepts('html')) return next();
+      response.sendFile(index);
+    });
+  }
+
+  app.use((error, _request, response, _next) => {
+    if (error.status === 400 || error.status === 413) {
+      return response.status(error.status).json({ error: 'Invalid request body.' });
+    }
+    console.error('MangaVerse request failed:', error.code ?? error.name);
+    response.status(500).json({ error: 'The service is temporarily unavailable. Please try again.' });
+  });
+  return app;
+}
