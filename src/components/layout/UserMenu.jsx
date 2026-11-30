@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookMarked, ChevronDown, LogOut, UserRound } from 'lucide-react';
+import { BookMarked, ChevronDown, LogOut, Shield, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
@@ -99,6 +99,13 @@ export function UserMenu() {
             <BookMarked className="h-4 w-4 text-[var(--mv-text-secondary)]" aria-hidden="true" />
             My library
           </Link>
+          {user.role === 'admin' && (
+            <Link to="/admin/moderation" onClick={() => setOpen(false)}
+              className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)]">
+              <Shield className="h-4 w-4 text-[var(--mv-text-secondary)]" aria-hidden="true" />
+              Moderation
+            </Link>
+          )}
           <button type="button" onClick={handleSignOut} disabled={signingOut}
             className="flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-error-text)] transition-colors hover:bg-[var(--mv-error-soft)] disabled:cursor-wait disabled:opacity-60">
             <LogOut className="h-4 w-4" aria-hidden="true" />

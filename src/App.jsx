@@ -9,6 +9,7 @@ const BrowsePage = lazy(() => import('./pages/BrowsePage'));
 const StoryPage = lazy(() => import('./pages/StoryPage'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
+const ModerationPage = lazy(() => import('./pages/ModerationPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import('./pages/DesignSystemPage'))
@@ -40,6 +41,7 @@ export default function App() {
                 <Route path="/login" element={<AuthPage key="login" />} />
                 <Route path="/register" element={<AuthPage key="register" register />} />
                 <Route path="/library" element={<LibraryPage />} />
+                <Route path="/admin/moderation" element={<ModerationPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
 

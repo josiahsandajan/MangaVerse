@@ -6,6 +6,7 @@ import { createAuth } from './auth.js';
 import { isReadingUrl, presentStory, STORY_COLUMNS } from './catalog.js';
 import { createReviews } from './reviews.js';
 import { createDiscussions } from './discussions.js';
+import { createModeration } from './moderation.js';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const validStoryId = (id) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && id.length <= 80;
@@ -38,6 +39,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use(express.json({ limit: '16kb' }));
   const { router: auth, requireUser, readUser } = createAuth(database, { limit: authLimit });
   api.use('/auth', auth);
+  api.use('/admin/moderation', createModeration(database, { requireUser, validStoryId }));
   api.use('/stories/:id/reviews', createReviews(database, { readUser, requireUser, validStoryId }));
   api.use('/stories/:id/discussions/:chapter', createDiscussions(database, { readUser, requireUser, validStoryId }));
 
