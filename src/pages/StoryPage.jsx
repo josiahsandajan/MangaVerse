@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Pencil } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { StoryReading } from '../components/story/StoryReading';
 import { StoryDiscussion } from '../components/story/StoryDiscussion';
@@ -134,6 +134,10 @@ export default function StoryPage() {
             <ul aria-label="Genres" className="mt-4 flex flex-wrap gap-2">
               {story.genres.map((genre) => <li key={genre}><Badge variant="neutral">{genre}</Badge></li>)}
             </ul>
+            {user?.role === 'admin' && (
+              <Button as={Link} to={`/admin/stories/${encodeURIComponent(story.id)}/edit`} variant="outline"
+                size="sm" leftIcon={Pencil} className="mt-3">Edit story</Button>
+            )}
           </header>
           <div className="col-span-2 space-y-5 sm:col-span-1 sm:col-start-2">
             {story.description && <p className="max-w-prose leading-relaxed">{story.description}</p>}

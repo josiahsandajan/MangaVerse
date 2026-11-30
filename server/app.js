@@ -7,7 +7,7 @@ import { isReadingUrl, presentStory, STORY_COLUMNS } from './catalog.js';
 import { createReviews } from './reviews.js';
 import { createDiscussions } from './discussions.js';
 import { createModeration } from './moderation.js';
-import { createStory } from './adminCatalog.js';
+import { createStory, updateStory } from './adminCatalog.js';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const validStoryId = (id) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && id.length <= 80;
@@ -42,6 +42,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use('/auth', auth);
   api.use('/admin/moderation', createModeration(database, { requireAdmin, validStoryId }));
   api.post('/admin/stories', requireAdmin, createStory(database, validStoryId));
+  api.put('/admin/stories/:id', requireAdmin, updateStory(database, validStoryId));
   api.use('/stories/:id/reviews', createReviews(database, { readUser, requireUser, validStoryId }));
   api.use('/stories/:id/discussions/:chapter', createDiscussions(database, { readUser, requireUser, validStoryId }));
 

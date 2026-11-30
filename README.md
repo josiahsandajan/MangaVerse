@@ -40,7 +40,7 @@ Use a Node.js host with HTTPS and a reachable MySQL 8.0+ database. Set the datab
 2. Run `npm run db:setup` against the deployment database.
 3. Start with `npm start`. Express serves the frontend and API from the same origin. Use `GET /api/health` to check the database connection.
 
-Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. Administrators can use **Add a story** in the account menu to publish catalog entries, with an optional HTTPS link to a provider that offers free reading. From **Moderation**, they can browse and remove comments and reviews. They can also remove comments directly from story or chapter discussions. Grouped editions remain planned.
+Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. Administrators can use **Add a story** in the account menu to publish catalog entries, with an optional HTTPS link to a provider that offers free reading. Use **Edit story** on a published entry to update its catalog details. From **Moderation**, admins can browse and remove comments and reviews. They can also remove comments directly from story or chapter discussions. Grouped editions remain planned.
 
 ## Developer
 

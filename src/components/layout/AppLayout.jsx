@@ -24,7 +24,8 @@ export function AppLayout() {
       '/register': 'Create an account', '/admin/moderation': 'Moderation', '/admin/stories/new': 'Add a story',
     };
     if (!pathname.startsWith('/story/')) {
-      document.title = `${titles[pathname] ?? 'Page not found'} · MangaVerse`;
+      const title = /^\/admin\/stories\/[^/]+\/edit$/.test(pathname) ? 'Edit story' : titles[pathname];
+      document.title = `${title ?? 'Page not found'} · MangaVerse`;
     }
     if (previousPath.current !== pathname) {
       previousPath.current = pathname;

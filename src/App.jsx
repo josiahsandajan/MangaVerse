@@ -44,6 +44,7 @@ export default function App() {
                 <Route path="/library" element={<LibraryPage />} />
                 <Route path="/admin/moderation" element={<ModerationPage />} />
                 <Route path="/admin/stories/new" element={<CreateStoryPage />} />
+                <Route path="/admin/stories/:id/edit" element={<CreateStoryPage edit />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
 
