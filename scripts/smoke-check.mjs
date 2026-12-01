@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { createApp } from '../server/app.js';
+import { createDatabase } from '../server/db.js';
+
+const tables = [
+  'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
+  'reading_progress', 'reading_lists', 'reading_list_items',
+];
+
+async function createFixtures(connection) {
+  const schema = await readFile(new URL('../server/schema.sql', import.meta.url), 'utf8');
+  const statements = schema.split(';').map((statement) => statement.trim());
+  for (const table of tables) {
+    const ddl = statements.find((statement) => statement.startsWith(`CREATE TABLE IF NOT EXISTS ${table} (`));
+    assert.ok(ddl, `Missing schema for ${table}.`);
+    // These tables shadow the real ones for this connection and disappear at disconnect.
+    const temporary = ddl.replace('CREATE TABLE IF NOT EXISTS', 'CREATE TEMPORARY TABLE')
+      .split(/\r?\n/).filter((line) => !line.trimStart().startsWith('FOREIGN KEY')).join('\n')
+      .replace(/,\s*\) ENGINE=/, '\n) ENGINE=');
+    await connection.query(temporary);
+  }
+}
+
+async function runChecks(base, connection) {
+  let cookie;
+
+  async function request(path, expectedStatus, { method = 'GET', body } = {}) {
+    const headers = { 'X-MangaVerse-Request': '1' };
+    if (cookie) headers.Cookie = cookie;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(`${base}/api${path}`, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10000),
+    });
+    assert.equal(response.status, expectedStatus, `${method} ${path}: ${await response.clone().text()}`);
+    const session = response.headers.get('set-cookie');
+    if (session) cookie = session.split(';', 1)[0];
+    return response.status === 204 ? null : response.json();
+  }
+
+  await request('/health', 200);
+  assert.deepEqual(await request('/stories', 200), { stories: [] });
+  await request('/library', 401);
+  const credentials = { email: 'smoke@example.invalid', password: 'Smoke-only-test-password' };
+  const { user } = await request('/auth/register', 201, {
+    method: 'POST', body: { username: 'SmokeReader', ...credentials },
+  });
+  assert.equal(user.role, 'reader');
+  await request('/auth/logout', 204, { method: 'POST' });
+  assert.equal((await request('/auth/session', 200)).user, null);
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  assert.equal((await request('/auth/session', 200)).user.username, 'SmokeReader');
+  await request('/admin/stories', 403, { method: 'POST', body: {} });
+  console.log('Passed public catalog, registration, sign-in, and reader access checks.');
+
+  await connection.execute("UPDATE users SET role = 'admin' WHERE id = ?", [user.id]);
+  const story = { title: 'Smoke Test Story', author: 'Smoke Author', format: 'manga', status: 'ongoing', genres: ['Fantasy'], chapters: 10 };
+  const { id } = await request('/admin/stories', 201, { method: 'POST', body: story });
+  const storyPath = `/stories/${id}`;
+  const sourcePath = `/admin/stories/${id}/sources`;
+  const sourceInput = { provider: 'Smoke Publisher', sourceUrl: 'https://example.invalid/read', freeSource: true };
+  await request(sourcePath, 400, { method: 'POST', body: { ...sourceInput, freeSource: false } });
+  const { source } = await request(sourcePath, 201, { method: 'POST', body: sourceInput });
+  await request(sourcePath, 409, { method: 'POST', body: sourceInput });
+  const editedSource = { ...sourceInput, sourceUrl: 'https://example.invalid/updated' };
+  await request(`${sourcePath}/${source.id}`, 204, { method: 'PUT', body: editedSource });
+  assert.equal((await request(storyPath, 200)).story.sources[0].url, editedSource.sourceUrl);
+  await request(`${sourcePath}/${source.id}`, 204, { method: 'DELETE' });
+  assert.deepEqual((await request(storyPath, 200)).story.sources, []);
+  console.log('Passed admin publishing and free reading source checks.');
+
+  await request(`/library/${id}`, 200, { method: 'PUT', body: { chapter: 3 } });
+  assert.equal((await request(`/library/${id}`, 200)).chapter, 3);
+  const { list } = await request('/lists', 201, { method: 'POST', body: { name: 'Weekend reads' } });
+  const listPath = `/lists/${list.id}`;
+  await request(`${listPath}/stories/${id}`, 204, { method: 'PUT' });
+  assert.deepEqual((await request(listPath, 200)).stories.map((entry) => entry.id), [id]);
+  await request('/auth/logout', 204, { method: 'POST' });
+  await request('/auth/register', 201, {
+    method: 'POST', body: { username: 'SmokeVisitor', email: 'visitor@example.invalid', password: credentials.password },
+  });
+  assert.equal((await request(`/library/${id}`, 200)).chapter, null);
+  await request(listPath, 404);
+  console.log('Passed reading progress, custom lists, and account isolation checks.');
+}
+
+const pool = createDatabase();
+let connection;
+let server;
+try {
+  connection = await pool.getConnection();
+  await createFixtures(connection);
+  const database = {
+    query: connection.query.bind(connection),
+    execute: connection.execute.bind(connection),
+    async getConnection() {
+      return {
+        execute: connection.execute.bind(connection),
+        beginTransaction: connection.beginTransaction.bind(connection),
+        commit: connection.commit.bind(connection),
+        rollback: connection.rollback.bind(connection),
+        release() {},
+      };
+    },
+  };
+  server = createApp(database).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  await runChecks(`http://127.0.0.1:${server.address().port}`, connection);
+} finally {
+  if (server) await new Promise((resolve) => server.close(resolve));
+  connection?.release();
+  await pool.end();
+}

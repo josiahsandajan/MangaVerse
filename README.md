@@ -37,7 +37,16 @@ npm run db:setup
 
 Start `npm run dev:api` and `npm run dev` in two terminals, then open the URL printed by Vite. The frontend proxies `/api` to port 3001. Running the database setup again preserves existing accounts, saved progress, and catalog edits.
 
-To demonstrate the project, register an account, search for **One Piece** or **Mother of Learning**, open its reading source, then save a chapter. Open **My library**, sign out, and sign back in to verify the chapter is still there.
+## Verify and demonstrate
+
+Run `npm run test:smoke` with the configured MySQL server running. The smoke test uses temporary tables to exercise registration, sign-in, admin publishing and reading source changes, saved progress, and private reading lists. Run `npm run build` to verify the production bundle.
+
+For a browser demo:
+
+1. Register a reader and search for **Mother of Learning**. Open a chapter and check **My library** for progress and reading history. Sign out and back in to check that progress persists.
+2. Add the title to a custom list. Post a review or discussion comment and check that public content appears on the story page.
+3. Use a second account to follow the first reader. Sign back into the first account and open **Notifications**.
+4. Sign in as an admin, edit a story or its reading sources, then open **Moderation**. Check the layouts at phone width and switch themes before presenting.
 
 ## Deploy
 
