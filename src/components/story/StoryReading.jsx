@@ -4,8 +4,9 @@ import { apiRequest } from '../../data/api';
 import { getLinkedChapters } from '../../data/chapterLinks';
 import { Button } from '../ui/Button';
 
-export function StoryReading({ story, trackProgress, onProgressRecorded }) {
+export function StoryReading({ story, trackProgress, savedChapter, onProgressRecorded }) {
   const chapters = getLinkedChapters(story.id, story.sources);
+  const nextChapter = savedChapter > 0 ? chapters.find(({ number }) => number === savedChapter + 1) : null;
   const [notice, setNotice] = useState('');
   const lastRequest = useRef(0);
 
@@ -35,6 +36,13 @@ export function StoryReading({ story, trackProgress, onProgressRecorded }) {
             ? 'Links open on the reading provider in a new tab.'
             : 'No reading links are available for this title yet.'}
         </p>
+        {nextChapter && (
+          <Button as="a" href={nextChapter.url} target="_blank" rel="noopener noreferrer"
+            rightIcon={ExternalLink} className="mt-3" onClick={() => recordChapter(nextChapter.number)}
+            onAuxClick={(event) => { if (event.button === 1) recordChapter(nextChapter.number); }}>
+            Continue reading · Chapter {nextChapter.number}<span className="sr-only"> (opens in a new tab)</span>
+          </Button>
+        )}
       </div>
       {chapters.length > 0 && (
         <div className="border-t border-[var(--mv-border)] px-5 pb-2 pt-4">

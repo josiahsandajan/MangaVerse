@@ -17,7 +17,7 @@ import { FORMAT_LABELS } from '../data/mockStories';
 import { useApiData } from '../hooks/useApiData';
 import NotFoundPage from './NotFoundPage';
 
-function ProgressForm({ story, initialChapter }) {
+function ProgressForm({ story, initialChapter, onSave }) {
   const [chapter, setChapter] = useState(initialChapter || '');
   const [savedChapter, setSavedChapter] = useState(initialChapter);
   const [pending, setPending] = useState(false);
@@ -37,6 +37,7 @@ function ProgressForm({ story, initialChapter }) {
       await apiRequest(`/library/${story.id}`, { method: 'PUT', body: { chapter: value } });
       setSavedChapter(value);
       setSaved(true);
+      onSave(value);
     } catch (requestError) {
       setError(requestError);
     } finally {
@@ -63,31 +64,41 @@ function ProgressForm({ story, initialChapter }) {
   );
 }
 
-function StoryProgress({ story }) {
+function StoryReadingAndProgress({ story }) {
   const auth = useAuth();
   const progress = useApiData(auth.user ? `/library/${story.id}` : null);
+  const [manualChapter, setManualChapter] = useState(null);
+
+  function refreshProgress() {
+    setManualChapter(null);
+    progress.retry();
+  }
+
   return (
-    <section className="rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
-      <h2 className="text-lg font-bold">Your progress</h2>
-      {auth.error ? <RequestError error={auth.error} retry={auth.retry} /> : auth.loading || progress.loading ? (
-        <p role="status" className="mt-2 text-sm text-[var(--mv-text-secondary)]">Loading progress…</p>
-      ) : !auth.user ? (
-        <Button as={Link} to="/login" variant="outline" state={{ returnTo: `/story/${story.id}` }} className="mt-3">
-          Sign in to track progress
-        </Button>
-      ) : progress.error ? (
-        <RequestError error={progress.error} retry={progress.retry} />
-      ) : (
-        <ProgressForm story={story} initialChapter={progress.data.chapter} />
-      )}
-    </section>
+    <>
+      <StoryReading story={story} trackProgress={Boolean(auth.user)}
+        savedChapter={manualChapter ?? progress.data?.chapter} onProgressRecorded={refreshProgress} />
+      <section className="rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
+        <h2 className="text-lg font-bold">Your progress</h2>
+        {auth.error ? <RequestError error={auth.error} retry={auth.retry} /> : auth.loading || progress.loading ? (
+          <p role="status" className="mt-2 text-sm text-[var(--mv-text-secondary)]">Loading progress…</p>
+        ) : !auth.user ? (
+          <Button as={Link} to="/login" variant="outline" state={{ returnTo: `/story/${story.id}` }} className="mt-3">
+            Sign in to track progress
+          </Button>
+        ) : progress.error ? (
+          <RequestError error={progress.error} retry={progress.retry} />
+        ) : (
+          <ProgressForm story={story} initialChapter={progress.data.chapter} onSave={setManualChapter} />
+        )}
+      </section>
+    </>
   );
 }
 
 export default function StoryPage() {
   const { id } = useParams();
   const { user } = useAuth();
-  const [progressVersion, setProgressVersion] = useState(0);
   const { data, loading, error, retry } = useApiData(`/stories/${encodeURIComponent(id)}`);
   const story = data?.story;
   useEffect(() => {
@@ -158,9 +169,7 @@ export default function StoryPage() {
                 </ul>
               </section>
             )}
-            <StoryReading key={`${story.id}:${user?.id ?? 'guest'}`} story={story} trackProgress={Boolean(user)}
-              onProgressRecorded={() => setProgressVersion((version) => version + 1)} />
-            <StoryProgress key={`${story.id}:${user?.id ?? 'guest'}:${progressVersion}`} story={story} />
+            <StoryReadingAndProgress key={`reading:${story.id}:${user?.id ?? 'guest'}`} story={story} />
             {user && <StoryListPicker key={`${story.id}:${user.id}`} storyId={story.id} />}
             <StoryReviews key={`reviews:${story.id}:${user?.id ?? 'guest'}`} storyId={story.id} />
             <StoryDiscussion key={`discussion:${story.id}`} story={story} />
