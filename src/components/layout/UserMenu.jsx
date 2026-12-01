@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookMarked, BookPlus, ChevronDown, LogOut, Shield, UserRound } from 'lucide-react';
+import { Bell, BookMarked, BookPlus, ChevronDown, LogOut, Shield, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { AdminBadge } from '../ui/AdminBadge';
@@ -104,6 +104,11 @@ export function UserMenu() {
             className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)]">
             <BookMarked className="h-4 w-4 text-[var(--mv-text-secondary)]" aria-hidden="true" />
             My library
+          </Link>
+          <Link to="/notifications" onClick={() => setOpen(false)}
+            className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)]">
+            <Bell className="h-4 w-4 text-[var(--mv-text-secondary)]" aria-hidden="true" />
+            Notifications
           </Link>
           {user.role === 'admin' && (
             <>

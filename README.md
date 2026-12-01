@@ -12,6 +12,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Register, sign in, and open story details and external reading links.
 - Open **My profile** from the account menu to edit your public bio. Open other readers' profiles from comments and reviews. An **Admin** badge identifies administrators on their profiles and posts.
 - Follow or unfollow readers from their profiles. Profiles show how many readers they follow and how many follow them.
+- Open **Notifications** from the account menu to see your latest 30 new-follower notifications and mark them as read.
 - Save a story to your library and return to the last chapter you recorded.
 - Open a direct chapter link while signed in to record it automatically. My library shows up to 20 recent chapter visits. Use the manual progress field for chapters you open on a provider's site.
 - Read public story reviews, or sign in to publish a rating and review with an optional spoiler warning.

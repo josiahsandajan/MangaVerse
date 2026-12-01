@@ -21,6 +21,7 @@ export function AppLayout() {
   useEffect(() => {
     const titles = {
       '/': 'Discover', '/browse': 'Browse', '/library': 'My library', '/login': 'Sign in',
+      '/notifications': 'Notifications',
       '/register': 'Create an account', '/admin/moderation': 'Moderation', '/admin/stories/new': 'Add a story',
     };
     if (!pathname.startsWith('/story/')) {

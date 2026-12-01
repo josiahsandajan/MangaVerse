@@ -22,6 +22,19 @@ CREATE TABLE IF NOT EXISTS user_follows (
   FOREIGN KEY (followed_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS follow_notifications (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  recipient_id INT UNSIGNED NOT NULL,
+  actor_id INT UNSIGNED NOT NULL,
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  read_at TIMESTAMP(3) NULL DEFAULT NULL,
+  UNIQUE KEY (recipient_id, actor_id),
+  INDEX (recipient_id, id),
+  INDEX (recipient_id, read_at),
+  FOREIGN KEY (recipient_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash BINARY(32) PRIMARY KEY,
   user_id INT UNSIGNED NOT NULL,

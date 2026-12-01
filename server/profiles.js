@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { withTransaction } from './db.js';
 
 function validUsername(username) {
   return /^[A-Za-z0-9_]{3,24}$/.test(username);
@@ -51,11 +52,19 @@ export function createProfiles(database, { readUser, requireUser }) {
     if (target.id === followerId) return response.status(400).json({ error: 'You cannot follow your own profile.' });
 
     if (request.method === 'PUT') {
-      await database.execute(
-        `INSERT INTO user_follows (follower_id, followed_id) VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE followed_id = user_follows.followed_id`,
-        [followerId, target.id]
-      );
+      await withTransaction(database, async (connection) => {
+        try {
+          await connection.execute('INSERT INTO user_follows (follower_id, followed_id) VALUES (?, ?)', [followerId, target.id]);
+        } catch (error) {
+          if (error.code === 'ER_DUP_ENTRY') return;
+          throw error;
+        }
+        await connection.execute(
+          `INSERT INTO follow_notifications (recipient_id, actor_id) VALUES (?, ?)
+           ON DUPLICATE KEY UPDATE actor_id = follow_notifications.actor_id`,
+          [target.id, followerId]
+        );
+      });
     } else {
       await database.execute('DELETE FROM user_follows WHERE follower_id = ? AND followed_id = ?', [followerId, target.id]);
     }

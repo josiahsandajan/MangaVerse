@@ -1,0 +1,33 @@
+import { Router } from 'express';
+
+export function createNotifications(database, requireUser) {
+  const router = Router();
+  router.use(requireUser);
+
+  router.get('/', async (request, response) => {
+    const userId = request.user.id;
+    const [[notifications], [[{ unreadCount }]]] = await Promise.all([
+      database.execute(
+        `SELECT n.id, u.username, n.created_at AS createdAt, (n.read_at IS NOT NULL) AS isRead
+         FROM follow_notifications AS n JOIN users AS u ON u.id = n.actor_id
+         WHERE n.recipient_id = ? ORDER BY n.id DESC LIMIT 30`,
+        [userId]
+      ),
+      database.execute('SELECT COUNT(*) AS unreadCount FROM follow_notifications WHERE recipient_id = ? AND read_at IS NULL', [userId]),
+    ]);
+    response.json({
+      notifications: notifications.map((entry) => ({ ...entry, isRead: Boolean(entry.isRead) })),
+      unreadCount: Number(unreadCount),
+    });
+  });
+
+  router.put('/read', async (request, response) => {
+    await database.execute(
+      'UPDATE follow_notifications SET read_at = CURRENT_TIMESTAMP(3) WHERE recipient_id = ? AND read_at IS NULL',
+      [request.user.id]
+    );
+    response.status(204).end();
+  });
+
+  return router;
+}
