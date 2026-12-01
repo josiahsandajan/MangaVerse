@@ -68,13 +68,20 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.get('/stories/:id', async (request, response) => {
     const { id } = request.params;
     if (!validStoryId(id)) return response.status(404).json({ error: 'Story not found.' });
-    const [[story]] = await database.execute(`SELECT ${STORY_COLUMNS} FROM stories AS s WHERE s.id = ?`, [id]);
+    const [[story]] = await database.execute(
+      `SELECT ${STORY_COLUMNS}, m.group_key AS editionGroup
+       FROM stories AS s LEFT JOIN story_edition_members AS m ON m.story_id = s.id WHERE s.id = ?`, [id]
+    );
     if (!story) return response.status(404).json({ error: 'Story not found.' });
     const [sources] = await database.execute(
       'SELECT provider, url FROM reading_sources WHERE story_id = ? ORDER BY provider',
       [id]
     );
-    response.json({ story: { ...presentStory(story), sources: sources.filter(({ url }) => isReadingUrl(url)) } });
+    const [editions] = story.editionGroup ? await database.execute(
+      `SELECT s.id, s.title, s.format FROM story_edition_members AS m JOIN stories AS s ON s.id = m.story_id
+       WHERE m.group_key = ? AND m.story_id <> ? ORDER BY s.title, s.id`, [story.editionGroup, id]
+    ) : [[]];
+    response.json({ story: { ...presentStory(story), editions, sources: sources.filter(({ url }) => isReadingUrl(url)) } });
   });
 
   api.use('/library', requireUser);

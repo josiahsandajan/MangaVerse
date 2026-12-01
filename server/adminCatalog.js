@@ -5,6 +5,7 @@ import { withTransaction } from './db.js';
 const STATUSES = new Set(['ongoing', 'completed', 'hiatus']);
 const DEFAULT_COVER = 'linear-gradient(145deg, #222244, #3f3d75 55%, #6356a0)';
 const MANUAL_STORY_ORDER = 1000;
+const INVALID_EDITION_GROUP = 'Use up to 80 lowercase letters, numbers, and single hyphens for the edition group.';
 
 function text(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -13,6 +14,23 @@ function text(value) {
 function titleSlug(title) {
   return title.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80).replace(/-$/, '');
+}
+
+function validEditionGroup(group, validStoryId) {
+  return group === undefined || (typeof group === 'string' && (group.trim() === '' || validStoryId(group.trim())));
+}
+
+async function saveEditionGroup(connection, id, group) {
+  if (group === undefined) return;
+  const key = group.trim();
+  if (key) {
+    await connection.execute(
+      `INSERT INTO story_edition_members (story_id, group_key) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE group_key = ?`, [id, key, key]
+    );
+  } else {
+    await connection.execute('DELETE FROM story_edition_members WHERE story_id = ?', [id]);
+  }
 }
 
 function readStoryDetails(fields) {
@@ -53,6 +71,8 @@ export function createStory(database, validStoryId) {
     if (!validStoryId(id)) {
       return response.status(400).json({ error: 'Enter a URL slug up to 80 characters using lowercase letters, numbers, and single hyphens.' });
     }
+    const { editionGroup } = fields;
+    if (!validEditionGroup(editionGroup, validStoryId)) return response.status(400).json({ error: INVALID_EDITION_GROUP });
     const provider = text(fields.provider);
     const sourceUrl = text(fields.sourceUrl);
     let readingUrl = null;
@@ -77,6 +97,7 @@ export function createStory(database, validStoryId) {
           await connection.execute('INSERT INTO reading_sources (story_id, provider, url) VALUES (?, ?, ?)',
             [id, provider, readingUrl]);
         }
+        await saveEditionGroup(connection, id, editionGroup);
       });
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') {
@@ -93,18 +114,26 @@ export function updateStory(database, validStoryId) {
     const { id } = request.params;
     if (!validStoryId(id)) return response.status(404).json({ error: 'Story not found.' });
 
-    const { title, author, format, status, description, genres, chapters, error } = readStoryDetails(request.body ?? {});
+    const fields = request.body ?? {};
+    const { title, author, format, status, description, genres, chapters, error } = readStoryDetails(fields);
     if (error) return response.status(400).json({ error });
+    const { editionGroup } = fields;
+    if (!validEditionGroup(editionGroup, validStoryId)) return response.status(400).json({ error: INVALID_EDITION_GROUP });
 
-    const [result] = await database.execute(
-      `UPDATE stories SET title = ?, author = ?, format = ?, status = ?, description = ?, genres = ?, chapters = ?
-       WHERE id = ?`,
-      [title, author, format, status, description, genres, chapters, id]
-    );
-    if (!result.affectedRows) {
-      const [[story]] = await database.execute('SELECT id FROM stories WHERE id = ?', [id]);
-      if (!story) return response.status(404).json({ error: 'Story not found.' });
-    }
+    const found = await withTransaction(database, async (connection) => {
+      const [result] = await connection.execute(
+        `UPDATE stories SET title = ?, author = ?, format = ?, status = ?, description = ?, genres = ?, chapters = ?
+         WHERE id = ?`,
+        [title, author, format, status, description, genres, chapters, id]
+      );
+      if (!result.affectedRows) {
+        const [[story]] = await connection.execute('SELECT id FROM stories WHERE id = ? FOR UPDATE', [id]);
+        if (!story) return false;
+      }
+      await saveEditionGroup(connection, id, editionGroup);
+      return true;
+    });
+    if (!found) return response.status(404).json({ error: 'Story not found.' });
     response.status(204).end();
   };
 }

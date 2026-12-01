@@ -143,6 +143,21 @@ export default function StoryPage() {
           </header>
           <div className="col-span-2 space-y-5 sm:col-span-1 sm:col-start-2">
             {story.description && <p className="max-w-prose leading-relaxed">{story.description}</p>}
+            {story.editions?.length > 0 && (
+              <section aria-labelledby="other-editions" className="rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
+                <h2 id="other-editions" className="text-lg font-bold">Other editions</h2>
+                <ul className="mt-2 divide-y divide-[var(--mv-border)]">
+                  {story.editions.map(({ id, title, format }) => (
+                    <li key={id}>
+                      <Link to={`/story/${encodeURIComponent(id)}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold text-[var(--mv-accent-text)] hover:bg-[var(--mv-surface-subtle)]">
+                        <span className="min-w-0 wrap-anywhere">{title}</span>
+                        <Badge>{FORMAT_LABELS[format]}</Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <StoryReading key={`${story.id}:${user?.id ?? 'guest'}`} story={story} trackProgress={Boolean(user)}
               onProgressRecorded={() => setProgressVersion((version) => version + 1)} />
             <StoryProgress key={`${story.id}:${user?.id ?? 'guest'}:${progressVersion}`} story={story} />

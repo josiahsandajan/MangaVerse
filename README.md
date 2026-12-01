@@ -9,6 +9,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 ## What you can do
 
 - Browse, search, and filter a MySQL-backed catalog by format and genre.
+- Open **Other editions** on a grouped story to find related adaptations. Each edition has its own reading links and progress.
 - Register, sign in, and open story details and external reading links.
 - Open **My profile** from the account menu to edit your public bio. Open other readers' profiles from comments and reviews. An **Admin** badge identifies administrators on their profiles and posts.
 - Follow or unfollow readers from their profiles. Profiles show how many readers they follow and how many follow them.
@@ -46,7 +47,7 @@ Use a Node.js host with HTTPS and a reachable MySQL 8.0+ database. Set the datab
 2. Run `npm run db:setup` against the deployment database.
 3. Start with `npm start`. Express serves the frontend and API from the same origin. Use `GET /api/health` to check the database connection.
 
-Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. Administrators can use **Add a story** in the account menu to publish catalog entries, with an optional HTTPS link to a provider that offers free reading. Use **Edit story** on a published entry to update its catalog details. From **Moderation**, admins can browse and remove comments and reviews. They can also remove comments directly from story or chapter discussions. Grouped editions remain planned.
+Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. Administrators can use **Add a story** in the account menu to publish catalog entries, with an optional HTTPS link to a provider that offers free reading. Use **Edit story** on a published entry to update its catalog details. Enter the same **Edition group** key on each related entry to link them. From **Moderation**, admins can browse and remove comments and reviews. They can also remove comments directly from story or chapter discussions.
 
 ## Developer
 

@@ -59,6 +59,13 @@ CREATE TABLE IF NOT EXISTS stories (
   display_order INT UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS story_edition_members (
+  story_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  group_key VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  INDEX (group_key, story_id),
+  FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS reading_sources (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   story_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

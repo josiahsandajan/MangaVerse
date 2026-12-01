@@ -68,6 +68,9 @@ function StoryForm({ story }) {
         </div>
         <Textarea label="Synopsis (optional)" name="description" rows={4} maxLength={3000}
           defaultValue={story?.description ?? ''} />
+        <Input label="Edition group (optional)" name="editionGroup" maxLength={80} defaultValue={story?.editionGroup ?? ''}
+          pattern={'[a-z0-9]+(?:\\-[a-z0-9]+)*'} placeholder="example-series"
+          helperText="Use the same lowercase group key on every edition of a work. Clear the field to unlink this edition." />
         {!story && (
           <Input label="URL slug (optional)" name="slug" maxLength={80} pattern={'[a-z0-9]+(?:\\-[a-z0-9]+)*'}
             helperText="Generated from the title when left blank. Use lowercase letters, numbers, and hyphens." />
