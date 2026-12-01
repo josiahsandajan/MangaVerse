@@ -44,6 +44,7 @@ async function runChecks(base, connection) {
   await request('/health', 200);
   assert.deepEqual(await request('/stories', 200), { stories: [] });
   await request('/library', 401);
+  await request('/notifications/unread-count', 401);
   const credentials = { email: 'smoke@example.invalid', password: 'Smoke-only-test-password' };
   const { user } = await request('/auth/register', 201, {
     method: 'POST', body: { username: 'SmokeReader', ...credentials },
@@ -116,16 +117,19 @@ async function runChecks(base, connection) {
   assert.equal((await request(followPath, 200, { method: 'PUT' })).isFollowing, true);
   await request(followPath, 200, { method: 'PUT' });
   assert.deepEqual(await request('/notifications', 200), { notifications: [], unreadCount: 0 });
+  assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 0 });
   await request('/auth/logout', 204, { method: 'POST' });
   await request('/auth/login', 200, { method: 'POST', body: credentials });
   const inbox = await request('/notifications', 200);
   assert.equal(inbox.unreadCount, 1);
+  assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 1 });
   assert.equal(inbox.notifications.length, 1);
   assert.equal(inbox.notifications[0].username, 'SmokeVisitor');
   assert.equal(inbox.notifications[0].isRead, false);
   await request('/notifications/read', 204, { method: 'PUT' });
   const readInbox = await request('/notifications', 200);
   assert.equal(readInbox.unreadCount, 0);
+  assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 0 });
   assert.equal(readInbox.notifications[0].isRead, true);
   console.log('Passed following, notification deduplication, and recipient privacy checks.');
 

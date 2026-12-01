@@ -8,6 +8,7 @@ import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
 import { useApiData } from '../hooks/useApiData';
+import { refreshUnreadNotifications } from '../hooks/useUnreadNotifications';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -21,6 +22,7 @@ function NotificationInbox() {
     setMarkError(null);
     try {
       await apiRequest('/notifications/read', { method: 'PUT' });
+      refreshUnreadNotifications();
       retry();
     } catch (requestError) {
       setMarkError(requestError);

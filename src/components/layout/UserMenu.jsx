@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, BookMarked, BookPlus, ChevronDown, LogOut, Shield, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useUnreadNotifications } from '../../hooks/useUnreadNotifications';
 import { AdminBadge } from '../ui/AdminBadge';
 
 export function UserMenu() {
   const { user, loading, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const unreadCount = useUnreadNotifications(user?.id, open);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState(null);
   const menuRef = useRef(null);
@@ -49,6 +51,7 @@ export function UserMenu() {
   }
 
   const initials = user.username.slice(0, 1).toUpperCase();
+  const unreadLabel = `${unreadCount} unread ${unreadCount === 1 ? 'notification' : 'notifications'}`;
 
   async function handleSignOut() {
     setError(null);
@@ -68,7 +71,7 @@ export function UserMenu() {
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`Account menu for ${user.username}`}
+        aria-label={`Account menu for ${user.username}${unreadCount > 0 ? `, ${unreadLabel}` : ''}`}
         aria-expanded={open}
         aria-controls="account-menu"
         onClick={() => {
@@ -77,8 +80,9 @@ export function UserMenu() {
         }}
         className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] py-1 pl-1 pr-2 text-sm font-semibold text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)] sm:gap-2.5 sm:pr-3"
       >
-        <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mv-accent-soft)] font-[family-name:var(--font-heading)] text-sm font-bold text-[var(--mv-accent-text)]">
+        <span aria-hidden="true" className="relative flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mv-accent-soft)] font-[family-name:var(--font-heading)] text-sm font-bold text-[var(--mv-accent-text)]">
           {initials}
+          {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-[var(--mv-surface)] bg-[var(--mv-accent)]" />}
         </span>
         <span className="hidden max-w-28 truncate sm:inline">{user.username}</span>
         <ChevronDown className={`hidden h-3.5 w-3.5 text-[var(--mv-text-muted)] transition-transform sm:block ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -106,9 +110,15 @@ export function UserMenu() {
             My library
           </Link>
           <Link to="/notifications" onClick={() => setOpen(false)}
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadLabel}` : undefined}
             className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)]">
             <Bell className="h-4 w-4 text-[var(--mv-text-secondary)]" aria-hidden="true" />
             Notifications
+            {unreadCount > 0 && (
+              <span aria-hidden="true" className="ml-auto rounded-full bg-[var(--mv-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--mv-accent-text)]">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
           </Link>
           {user.role === 'admin' && (
             <>
