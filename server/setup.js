@@ -38,30 +38,28 @@ try {
   for (const statement of schema.split(';').map((sql) => sql.trim()).filter(Boolean)) {
     await database.query(statement);
   }
-  // Remove the prior subscription-focused One Piece link; the official free
-  // MANGA Plus source is inserted from linkedStories below.
-  await database.execute(
-    'DELETE FROM reading_sources WHERE story_id = ? AND provider = ?',
-    ['one-piece', 'VIZ Shonen Jump']
-  );
   const stories = [...linkedStories, ...MOCK_STORIES];
   await withTransaction(database, async (connection) => {
     for (const [index, story] of stories.entries()) {
-      await connection.execute(
-        `INSERT INTO stories
-          (id, title, author, format, status, description, cover_gradient, genres, chapters,
-           rating, is_new, is_trending, display_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE id = stories.id`,
-        [story.id, story.title, story.author, story.format, story.status, story.description ?? null,
-          story.coverGradient, JSON.stringify(story.genres), story.chapters, story.rating ?? null,
-          Boolean(story.isNew), Boolean(story.isTrending), index]
-      );
+      try {
+        await connection.execute(
+          `INSERT INTO stories
+            (id, title, author, format, status, description, cover_gradient, genres, chapters,
+             rating, is_new, is_trending, display_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [story.id, story.title, story.author, story.format, story.status, story.description ?? null,
+            story.coverGradient, JSON.stringify(story.genres), story.chapters, story.rating ?? null,
+            Boolean(story.isNew), Boolean(story.isTrending), index]
+        );
+      } catch (error) {
+        if (error.code !== 'ER_DUP_ENTRY') throw error;
+        // Sources for existing stories may have been edited or removed in the admin form.
+        continue;
+      }
       for (const [provider, url] of story.sources ?? []) {
         if (!isReadingUrl(url)) throw new Error(`Invalid reading link for ${story.id}`);
         await connection.execute(
-          `INSERT INTO reading_sources (story_id, provider, url) VALUES (?, ?, ?)
-           ON DUPLICATE KEY UPDATE story_id = reading_sources.story_id`,
+          'INSERT INTO reading_sources (story_id, provider, url) VALUES (?, ?, ?)',
           [story.id, provider, url]
         );
       }

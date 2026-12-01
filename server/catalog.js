@@ -22,6 +22,17 @@ export function isReadingUrl(value) {
   }
 }
 
+export function readFreeReadingSource(fields) {
+  const provider = typeof fields?.provider === 'string' ? fields.provider.trim() : '';
+  const sourceUrl = typeof fields?.sourceUrl === 'string' ? fields.sourceUrl.trim() : '';
+  if (!provider || provider.length > 80 || !isReadingUrl(sourceUrl) || fields.freeSource !== true) {
+    return { error: 'Enter a provider, an HTTPS reading link, and confirm the link offers free reading.' };
+  }
+  const url = new URL(sourceUrl).href;
+  if (url.length > 1024) return { error: 'Keep the reading link to 1,024 characters or fewer.' };
+  return { provider, url };
+}
+
 export async function readCatalog(database) {
   const [rows] = await database.query(`SELECT ${STORY_COLUMNS} FROM stories AS s ORDER BY s.display_order, s.id`);
   const [sources] = await database.query('SELECT story_id, provider, url FROM reading_sources ORDER BY provider');

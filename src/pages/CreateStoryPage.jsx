@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AdminPage } from '../components/layout/AdminPage';
+import { AdminReadingSources, FreeReadingSourceFields } from '../components/story/AdminReadingSources';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { RequestError } from '../components/ui/RequestError';
@@ -79,14 +80,7 @@ function StoryForm({ story }) {
       {!story && (
         <fieldset disabled={pending} className="space-y-4">
           <legend className="mb-3 text-base font-bold">Free reading source (optional)</legend>
-          <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
-            <Input label="Provider" name="provider" maxLength={80} />
-            <Input label="HTTPS reading link" name="sourceUrl" type="url" maxLength={1024} />
-          </div>
-          <label className="flex min-h-10 items-center gap-2 text-sm">
-            <input type="checkbox" name="freeSource" className="size-4 accent-[var(--mv-accent)]" />
-            This link offers free reading.
-          </label>
+          <FreeReadingSourceFields />
         </fieldset>
       )}
       <div className="flex flex-wrap gap-2 border-t border-[var(--mv-border)] pt-4">
@@ -102,7 +96,12 @@ function EditStoryForm() {
   const { data, loading, error, retry } = useApiData(`/stories/${encodeURIComponent(id)}`);
   if (loading) return <p role="status" className="text-sm">Loading story details.</p>;
   if (error) return <RequestError error={error} retry={error.status === 404 ? undefined : retry} />;
-  return <StoryForm key={data.story.id} story={data.story} />;
+  return (
+    <div key={data.story.id}>
+      <StoryForm story={data.story} />
+      <AdminReadingSources storyId={data.story.id} />
+    </div>
+  );
 }
 
 export default function CreateStoryPage({ edit = false }) {

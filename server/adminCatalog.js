@@ -1,5 +1,5 @@
 import { FORMAT_LABELS } from '../src/data/mockStories.js';
-import { isReadingUrl } from './catalog.js';
+import { readFreeReadingSource } from './catalog.js';
 import { withTransaction } from './db.js';
 
 const STATUSES = new Set(['ongoing', 'completed', 'hiatus']);
@@ -73,18 +73,8 @@ export function createStory(database, validStoryId) {
     }
     const { editionGroup } = fields;
     if (!validEditionGroup(editionGroup, validStoryId)) return response.status(400).json({ error: INVALID_EDITION_GROUP });
-    const provider = text(fields.provider);
-    const sourceUrl = text(fields.sourceUrl);
-    let readingUrl = null;
-    if (provider || sourceUrl) {
-      if (!provider || provider.length > 80 || !isReadingUrl(sourceUrl) || fields.freeSource !== true) {
-        return response.status(400).json({ error: 'Enter a provider, an HTTPS reading link, and confirm the link offers free reading.' });
-      }
-      readingUrl = new URL(sourceUrl).href;
-      if (readingUrl.length > 1024) {
-        return response.status(400).json({ error: 'Keep the reading link to 1,024 characters or fewer.' });
-      }
-    }
+    const source = text(fields.provider) || text(fields.sourceUrl) ? readFreeReadingSource(fields) : null;
+    if (source?.error) return response.status(400).json({ error: source.error });
 
     try {
       await withTransaction(database, async (connection) => {
@@ -93,9 +83,9 @@ export function createStory(database, validStoryId) {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [id, title, author, format, status, description, DEFAULT_COVER, genres, chapters, MANUAL_STORY_ORDER]
         );
-        if (readingUrl) {
+        if (source) {
           await connection.execute('INSERT INTO reading_sources (story_id, provider, url) VALUES (?, ?, ?)',
-            [id, provider, readingUrl]);
+            [id, source.provider, source.url]);
         }
         await saveEditionGroup(connection, id, editionGroup);
       });
