@@ -13,6 +13,15 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS user_follows (
+  follower_id INT UNSIGNED NOT NULL,
+  followed_id INT UNSIGNED NOT NULL,
+  PRIMARY KEY (follower_id, followed_id),
+  INDEX (followed_id),
+  FOREIGN KEY (follower_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (followed_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash BINARY(32) PRIMARY KEY,
   user_id INT UNSIGNED NOT NULL,

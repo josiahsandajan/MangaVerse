@@ -1,23 +1,68 @@
 import { Router } from 'express';
 
-export function createProfiles(database, requireUser) {
+function validUsername(username) {
+  return /^[A-Za-z0-9_]{3,24}$/.test(username);
+}
+
+async function readFollowState(database, profileId, viewerId) {
+  const [[row]] = await database.execute(
+    `SELECT COUNT(CASE WHEN followed_id = ? THEN 1 END) AS followerCount,
+            COUNT(CASE WHEN follower_id = ? THEN 1 END) AS followingCount,
+            COUNT(CASE WHEN follower_id = ? AND followed_id = ? THEN 1 END) AS viewerFollowCount
+     FROM user_follows WHERE follower_id = ? OR followed_id = ?`,
+    [profileId, profileId, viewerId, profileId, profileId, profileId]
+  );
+  return {
+    followerCount: Number(row.followerCount),
+    followingCount: Number(row.followingCount),
+    isFollowing: Number(row.viewerFollowCount) > 0,
+  };
+}
+
+export function createProfiles(database, { readUser, requireUser }) {
   const router = Router();
 
   router.get('/:username', async (request, response) => {
     const { username } = request.params;
-    if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) {
+    if (!validUsername(username)) {
       return response.status(404).json({ error: 'Profile not found.' });
     }
     const [[row]] = await database.execute(
-      `SELECT u.username, u.created_at AS joinedAt, p.bio, (u.role = 'admin') AS isAdmin
+      `SELECT u.id, u.username, u.created_at AS joinedAt, p.bio, (u.role = 'admin') AS isAdmin
        FROM users AS u LEFT JOIN user_profiles AS p ON p.user_id = u.id WHERE u.username = ?`,
       [username]
     );
     if (!row) return response.status(404).json({ error: 'Profile not found.' });
+    const viewer = await readUser(request);
+    const follows = await readFollowState(database, row.id, viewer?.id ?? null);
     response.json({
-      profile: { username: row.username, bio: row.bio ?? '', joinedAt: row.joinedAt, isAdmin: Boolean(row.isAdmin) },
+      profile: {
+        username: row.username, bio: row.bio ?? '', joinedAt: row.joinedAt, isAdmin: Boolean(row.isAdmin), ...follows,
+      },
     });
   });
+
+  async function changeFollow(request, response) {
+    const { username } = request.params;
+    if (!validUsername(username)) return response.status(404).json({ error: 'Profile not found.' });
+    const [[target]] = await database.execute('SELECT id FROM users WHERE username = ?', [username]);
+    if (!target) return response.status(404).json({ error: 'Profile not found.' });
+    const followerId = request.user.id;
+    if (target.id === followerId) return response.status(400).json({ error: 'You cannot follow your own profile.' });
+
+    if (request.method === 'PUT') {
+      await database.execute(
+        `INSERT INTO user_follows (follower_id, followed_id) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE followed_id = user_follows.followed_id`,
+        [followerId, target.id]
+      );
+    } else {
+      await database.execute('DELETE FROM user_follows WHERE follower_id = ? AND followed_id = ?', [followerId, target.id]);
+    }
+    response.json(await readFollowState(database, target.id, followerId));
+  }
+
+  router.route('/:username/follow').put(requireUser, changeFollow).delete(requireUser, changeFollow);
 
   router.put('/me/bio', requireUser, async (request, response) => {
     const { bio } = request.body ?? {};

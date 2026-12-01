@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Pencil } from 'lucide-react';
+import { ArrowLeft, Pencil, UserPlus } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { AdminBadge } from '../components/ui/AdminBadge';
 import { Button } from '../components/ui/Button';
@@ -13,12 +13,34 @@ import NotFoundPage from './NotFoundPage';
 
 const joinedFormat = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-function ProfileDetails({ profile, isOwner }) {
+function ProfileDetails({ profile, viewer }) {
+  const isOwner = viewer?.username.toLowerCase() === profile.username.toLowerCase();
   const [bio, setBio] = useState(profile.bio);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState('');
+  const [followState, setFollowState] = useState(null);
+  const [followPending, setFollowPending] = useState(false);
+  const [followError, setFollowError] = useState(null);
+  const { isFollowing, followerCount, followingCount } = followState ?? profile;
+  const profilePath = `/profile/${encodeURIComponent(profile.username)}`;
+
+  async function changeFollow() {
+    if (followPending) return;
+    setFollowPending(true);
+    setFollowError(null);
+    try {
+      const state = await apiRequest(`/profiles/${encodeURIComponent(profile.username)}/follow`, {
+        method: isFollowing ? 'DELETE' : 'PUT',
+      });
+      setFollowState(state);
+    } catch (requestError) {
+      setFollowError(requestError);
+    } finally {
+      setFollowPending(false);
+    }
+  }
 
   async function save(event) {
     event.preventDefault();
@@ -53,6 +75,21 @@ function ProfileDetails({ profile, isOwner }) {
             Joined <time dateTime={profile.joinedAt}>{joinedFormat.format(new Date(profile.joinedAt))}</time>
           </p>
         </div>
+        {!isOwner && (viewer ? (
+          <Button size="sm" variant={isFollowing ? 'outline' : 'primary'} loading={followPending}
+            leftIcon={isFollowing ? undefined : UserPlus} onClick={changeFollow}>
+            {isFollowing ? 'Unfollow' : 'Follow'}
+          </Button>
+        ) : (
+          <Button as={Link} to="/login" state={{ returnTo: profilePath }} size="sm" variant="outline">
+            Sign in to follow
+          </Button>
+        ))}
+        <p aria-live="polite" className="flex basis-full flex-wrap gap-x-4 gap-y-1 text-sm text-[var(--mv-text-secondary)]">
+          <span><strong className="text-[var(--mv-text-primary)]">{followerCount}</strong> {followerCount === 1 ? 'follower' : 'followers'}</span>
+          <span><strong className="text-[var(--mv-text-primary)]">{followingCount}</strong> following</span>
+        </p>
+        {followError && <div className="basis-full"><RequestError error={followError} /></div>}
       </header>
       <section aria-labelledby="profile-bio" className="space-y-3 p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -88,12 +125,9 @@ function ProfileDetails({ profile, isOwner }) {
   );
 }
 
-export default function ProfilePage() {
-  const { username } = useParams();
-  const { user } = useAuth();
+function ProfileContent({ username, viewer }) {
   const { data, loading, error, retry } = useApiData(`/profiles/${encodeURIComponent(username)}`);
   const profile = data?.profile;
-  const isOwner = Boolean(profile && user?.username.toLowerCase() === profile.username.toLowerCase());
   if (error?.status === 404) return <NotFoundPage />;
 
   return (
@@ -103,7 +137,14 @@ export default function ProfilePage() {
       </Link>
       {loading && <p role="status" className="text-sm">Loading profile.</p>}
       {error && <RequestError error={error} retry={retry} />}
-      {profile && <ProfileDetails key={`${profile.username}:${isOwner}`} profile={profile} isOwner={isOwner} />}
+      {profile && <ProfileDetails key={profile.username} profile={profile} viewer={viewer} />}
     </Container>
   );
+}
+
+export default function ProfilePage() {
+  const { username } = useParams();
+  const { user, loading } = useAuth();
+  if (loading) return <Container className="py-8"><p role="status" className="text-sm">Loading profile.</p></Container>;
+  return <ProfileContent key={user?.id ?? 'guest'} username={username} viewer={user} />;
 }

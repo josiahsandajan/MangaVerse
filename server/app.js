@@ -43,7 +43,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use(express.json({ limit: '16kb' }));
   const { router: auth, requireUser, requireAdmin, readUser } = createAuth(database, { limit: authLimit });
   api.use('/auth', auth);
-  api.use('/profiles', createProfiles(database, requireUser));
+  api.use('/profiles', createProfiles(database, { readUser, requireUser }));
   api.use('/admin/moderation', createModeration(database, { requireAdmin, validStoryId }));
   api.post('/admin/stories', requireAdmin, createStory(database, validStoryId));
   api.put('/admin/stories/:id', requireAdmin, updateStory(database, validStoryId));
