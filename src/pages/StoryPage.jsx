@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ExternalLink, Pencil } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { StoryReading } from '../components/story/StoryReading';
 import { StoryDiscussion } from '../components/story/StoryDiscussion';
 import { StoryListPicker } from '../components/story/StoryListPicker';
@@ -98,12 +98,23 @@ function StoryReadingAndProgress({ story }) {
 
 export default function StoryPage() {
   const { id } = useParams();
+  const { hash } = useLocation();
   const { user } = useAuth();
   const { data, loading, error, retry } = useApiData(`/stories/${encodeURIComponent(id)}`);
   const story = data?.story;
   useEffect(() => {
     document.title = `${story?.title ?? (error?.status === 404 ? 'Story not found' : 'Story')} · MangaVerse`;
   }, [story?.title, error?.status]);
+
+  useEffect(() => {
+    if (!story || hash !== '#reading-sources') return;
+    const frame = requestAnimationFrame(() => {
+      const heading = document.getElementById('reading-sources');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, story]);
   if (error?.status === 404) return <NotFoundPage />;
 
   const credit = CREATOR_CREDITS.get(story?.id);

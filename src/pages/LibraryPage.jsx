@@ -14,7 +14,7 @@ import { apiRequest } from '../data/api';
 import { useApiData } from '../hooks/useApiData';
 import { FORMAT_LABELS } from '../data/mockStories';
 
-function LibraryShelf({ id, title, stories, onRemove, removing }) {
+function LibraryShelf({ id, title, stories, onRemove, removing, showContinue = false }) {
   if (!stories.length) return null;
 
   return (
@@ -36,8 +36,14 @@ function LibraryShelf({ id, title, stories, onRemove, removing }) {
               </div>
               <ArrowRight className="h-4 w-4 shrink-0 text-[var(--mv-accent-text)]" aria-hidden="true" />
             </Link>
-            <div className="flex justify-end border-t border-[var(--mv-border)] px-2 py-1">
-              <Button size="sm" variant="ghost" disabled={Boolean(removing)} loading={removing === story.id}
+            <div className="flex flex-wrap items-center gap-1 border-t border-[var(--mv-border)] px-2 py-1">
+              {showContinue && (
+                <Button as={Link} to={`/story/${story.id}#reading-sources`} size="sm" variant="outline"
+                  aria-label={`Continue reading ${story.title}`}>
+                  Continue reading
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" className="ml-auto" disabled={Boolean(removing)} loading={removing === story.id}
                 aria-label={`Remove ${story.title} from library`} onClick={() => onRemove(story)}>
                 Remove
               </Button>
@@ -138,7 +144,7 @@ function SignedInLibrary({ user, signOut }) {
             <LibraryStat icon={Bookmark} label="Read later" value={savedStories.length} />
             <LibraryStat icon={CheckCircle2} label="Completed" value={completedStories.length} />
           </section>
-          <LibraryShelf id="reading" title="In progress" stories={readingStories} onRemove={removeStory} removing={removing} />
+          <LibraryShelf id="reading" title="In progress" stories={readingStories} onRemove={removeStory} removing={removing} showContinue />
           <LibraryShelf id="read-later" title="Saved for later" stories={savedStories} onRemove={removeStory} removing={removing} />
           <LibraryShelf id="completed" title="Completed" stories={completedStories} onRemove={removeStory} removing={removing} />
         </div>

@@ -27,7 +27,7 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
     <section aria-labelledby="reading-sources"
       className="overflow-hidden rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)]">
       <div className="p-5">
-        <h2 id="reading-sources" className="flex items-center gap-2 text-lg font-bold">
+        <h2 id="reading-sources" tabIndex={-1} className="flex scroll-mt-20 items-center gap-2 text-lg font-bold">
           <BookOpen className="size-5 text-[var(--mv-accent-text)]" aria-hidden="true" />
           Where to read
         </h2>
