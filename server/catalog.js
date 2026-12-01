@@ -21,3 +21,15 @@ export function isReadingUrl(value) {
     return false;
   }
 }
+
+export async function readCatalog(database) {
+  const [rows] = await database.query(`SELECT ${STORY_COLUMNS} FROM stories AS s ORDER BY s.display_order, s.id`);
+  const [sources] = await database.query('SELECT story_id, provider, url FROM reading_sources ORDER BY provider');
+  const providers = new Map();
+  for (const source of sources) {
+    if (!providers.has(source.story_id) && isReadingUrl(source.url)) {
+      providers.set(source.story_id, source.provider);
+    }
+  }
+  return rows.map((row) => ({ ...presentStory(row), readingProvider: providers.get(row.id) ?? null }));
+}

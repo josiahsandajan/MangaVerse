@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, BookOpen, Bookmark, CheckCircle2, Library, LogOut } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ReadingHistory } from '../components/library/ReadingHistory';
+import { ReadingRecommendations } from '../components/library/ReadingRecommendations';
 import { StoryGrid } from '../components/story/StoryGrid';
 import { AdminBadge } from '../components/ui/AdminBadge';
 import { Button } from '../components/ui/Button';
@@ -147,6 +148,7 @@ function SignedInLibrary({ user, signOut }) {
           action={<Button as={Link} to="/browse">Browse stories</Button>} />
       )}
       <ReadingHistory />
+      <ReadingRecommendations key={removedIds.length} />
     </>
   );
 }

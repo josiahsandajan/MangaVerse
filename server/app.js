@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createAuth } from './auth.js';
-import { isReadingUrl, presentStory, STORY_COLUMNS } from './catalog.js';
+import { isReadingUrl, presentStory, readCatalog, STORY_COLUMNS } from './catalog.js';
 import { createReviews } from './reviews.js';
 import { createDiscussions } from './discussions.js';
 import { createModeration } from './moderation.js';
@@ -11,6 +11,7 @@ import { createStory, updateStory } from './adminCatalog.js';
 import { createProfiles } from './profiles.js';
 import { createNotifications } from './notifications.js';
 import { createReadingLists } from './readingLists.js';
+import { createRecommendations } from './recommendations.js';
 import { withTransaction } from './db.js';
 import { getLinkedChapters } from '../src/data/chapterLinks.js';
 
@@ -48,6 +49,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use('/profiles', createProfiles(database, { readUser, requireUser }));
   api.use('/notifications', createNotifications(database, requireUser));
   api.use('/lists', createReadingLists(database, { requireUser, validStoryId }));
+  api.get('/recommendations', requireUser, createRecommendations(database));
   api.use('/admin/moderation', createModeration(database, { requireAdmin, validStoryId }));
   api.post('/admin/stories', requireAdmin, createStory(database, validStoryId));
   api.put('/admin/stories/:id', requireAdmin, updateStory(database, validStoryId));
@@ -60,20 +62,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   });
 
   api.get('/stories', async (_request, response) => {
-    const [rows] = await database.query(`SELECT ${STORY_COLUMNS} FROM stories AS s ORDER BY s.display_order, s.id`);
-    const [sources] = await database.query(
-      'SELECT story_id, provider, url FROM reading_sources ORDER BY provider'
-    );
-    const providers = new Map();
-    for (const source of sources) {
-      if (!providers.has(source.story_id) && isReadingUrl(source.url)) {
-        providers.set(source.story_id, source.provider);
-      }
-    }
-    response.json({ stories: rows.map((row) => ({
-      ...presentStory(row),
-      readingProvider: providers.get(row.id) ?? null,
-    })) });
+    response.json({ stories: await readCatalog(database) });
   });
 
   api.get('/stories/:id', async (request, response) => {
