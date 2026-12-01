@@ -6,7 +6,8 @@ import { createDatabase } from '../server/db.js';
 
 const tables = [
   'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
-  'reading_progress', 'reading_lists', 'reading_list_items',
+  'reading_progress', 'reading_history', 'reading_lists', 'reading_list_items',
+  'user_profiles', 'user_follows', 'follow_notifications',
 ];
 
 async function createFixtures(connection) {
@@ -70,6 +71,19 @@ async function runChecks(base, connection) {
   assert.deepEqual((await request(storyPath, 200)).story.sources, []);
   console.log('Passed admin publishing and free reading source checks.');
 
+  const { id: chapterStoryId } = await request('/admin/stories', 201, {
+    method: 'POST',
+    body: { ...story, title: 'Mother of Learning', format: 'web-novel', provider: 'Royal Road',
+      sourceUrl: 'https://www.royalroad.com/fiction/21220/mother-of-learning', freeSource: true },
+  });
+  const chapterPath = `/library/${chapterStoryId}`;
+  for (const chapter of [3, 1, 1]) {
+    await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter } });
+  }
+  assert.equal((await request(chapterPath, 200)).chapter, 3, 'Reopening an older chapter must preserve progress.');
+  const { entries } = await request('/library/history/recent', 200);
+  assert.deepEqual(entries.map(({ chapter }) => chapter).sort(), [1, 3]);
+
   await request(`/library/${id}`, 200, { method: 'PUT', body: { chapter: 3 } });
   assert.equal((await request(`/library/${id}`, 200)).chapter, 3);
   const { list } = await request('/lists', 201, { method: 'POST', body: { name: 'Weekend reads' } });
@@ -81,8 +95,26 @@ async function runChecks(base, connection) {
     method: 'POST', body: { username: 'SmokeVisitor', email: 'visitor@example.invalid', password: credentials.password },
   });
   assert.equal((await request(`/library/${id}`, 200)).chapter, null);
+  assert.deepEqual((await request('/library/history/recent', 200)).entries, []);
   await request(listPath, 404);
-  console.log('Passed reading progress, custom lists, and account isolation checks.');
+  console.log('Passed automatic and manual progress, private history, and custom list checks.');
+
+  const followPath = '/profiles/SmokeReader/follow';
+  assert.equal((await request(followPath, 200, { method: 'PUT' })).isFollowing, true);
+  await request(followPath, 200, { method: 'PUT' });
+  assert.deepEqual(await request('/notifications', 200), { notifications: [], unreadCount: 0 });
+  await request('/auth/logout', 204, { method: 'POST' });
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  const inbox = await request('/notifications', 200);
+  assert.equal(inbox.unreadCount, 1);
+  assert.equal(inbox.notifications.length, 1);
+  assert.equal(inbox.notifications[0].username, 'SmokeVisitor');
+  assert.equal(inbox.notifications[0].isRead, false);
+  await request('/notifications/read', 204, { method: 'PUT' });
+  const readInbox = await request('/notifications', 200);
+  assert.equal(readInbox.unreadCount, 0);
+  assert.equal(readInbox.notifications[0].isRead, true);
+  console.log('Passed following, notification deduplication, and recipient privacy checks.');
 }
 
 const pool = createDatabase();
