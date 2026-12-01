@@ -22,10 +22,12 @@ export function AppLayout() {
     const titles = {
       '/': 'Discover', '/browse': 'Browse', '/library': 'My library', '/login': 'Sign in',
       '/notifications': 'Notifications',
+      '/library/lists': 'Reading lists',
       '/register': 'Create an account', '/admin/moderation': 'Moderation', '/admin/stories/new': 'Add a story',
     };
     if (!pathname.startsWith('/story/')) {
-      const title = /^\/admin\/stories\/[^/]+\/edit$/.test(pathname) ? 'Edit story' : titles[pathname];
+      const title = /^\/admin\/stories\/[^/]+\/edit$/.test(pathname) ? 'Edit story' :
+        pathname.startsWith('/library/lists/') ? 'Reading lists' : titles[pathname];
       document.title = `${title ?? (pathname.startsWith('/profile/') ? 'Reader profile' : 'Page not found')} · MangaVerse`;
     }
     if (previousPath.current !== pathname) {

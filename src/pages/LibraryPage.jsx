@@ -119,7 +119,10 @@ function SignedInLibrary({ user, signOut }) {
             </div>
           </div>
         </div>
-        <Button variant="outline" loading={signingOut} leftIcon={LogOut} onClick={handleSignOut}>Sign out</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button as={Link} to="/library/lists" variant="outline">Reading lists</Button>
+          <Button variant="outline" loading={signingOut} leftIcon={LogOut} onClick={handleSignOut}>Sign out</Button>
+        </div>
       </section>
       {signOutError && <RequestError error={signOutError} />}
       {removeError && <RequestError error={removeError} />}

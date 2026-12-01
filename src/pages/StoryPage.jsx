@@ -3,6 +3,7 @@ import { ArrowLeft, ExternalLink, Pencil } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { StoryReading } from '../components/story/StoryReading';
 import { StoryDiscussion } from '../components/story/StoryDiscussion';
+import { StoryListPicker } from '../components/story/StoryListPicker';
 import { StoryReviews } from '../components/story/StoryReviews';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -145,6 +146,7 @@ export default function StoryPage() {
             <StoryReading key={`${story.id}:${user?.id ?? 'guest'}`} story={story} trackProgress={Boolean(user)}
               onProgressRecorded={() => setProgressVersion((version) => version + 1)} />
             <StoryProgress key={`${story.id}:${user?.id ?? 'guest'}:${progressVersion}`} story={story} />
+            {user && <StoryListPicker key={`${story.id}:${user.id}`} storyId={story.id} />}
             <StoryReviews key={`reviews:${story.id}:${user?.id ?? 'guest'}`} storyId={story.id} />
             <StoryDiscussion key={`discussion:${story.id}`} story={story} />
           </div>

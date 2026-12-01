@@ -10,6 +10,7 @@ import { createModeration } from './moderation.js';
 import { createStory, updateStory } from './adminCatalog.js';
 import { createProfiles } from './profiles.js';
 import { createNotifications } from './notifications.js';
+import { createReadingLists } from './readingLists.js';
 import { withTransaction } from './db.js';
 import { getLinkedChapters } from '../src/data/chapterLinks.js';
 
@@ -46,6 +47,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use('/auth', auth);
   api.use('/profiles', createProfiles(database, { readUser, requireUser }));
   api.use('/notifications', createNotifications(database, requireUser));
+  api.use('/lists', createReadingLists(database, { requireUser, validStoryId }));
   api.use('/admin/moderation', createModeration(database, { requireAdmin, validStoryId }));
   api.post('/admin/stories', requireAdmin, createStory(database, validStoryId));
   api.put('/admin/stories/:id', requireAdmin, updateStory(database, validStoryId));

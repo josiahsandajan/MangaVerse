@@ -14,6 +14,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Follow or unfollow readers from their profiles. Profiles show how many readers they follow and how many follow them.
 - Open **Notifications** from the account menu to see your latest 30 new-follower notifications and mark them as read.
 - Save a story to your library and return to the last chapter you recorded.
+- Create private reading lists from **My library → Reading lists** and add titles from their story pages.
 - Open a direct chapter link while signed in to record it automatically. My library shows up to 20 recent chapter visits. Use the manual progress field for chapters you open on a provider's site.
 - Read public story reviews, or sign in to publish a rating and review with an optional spoiler warning.
 - Join general story discussions and discussions for chapters with direct reading links. Mark other readers' comments as helpful.
