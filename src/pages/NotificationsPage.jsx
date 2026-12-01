@@ -14,20 +14,21 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 
 function NotificationInbox() {
   const { data, loading, error, retry } = useApiData('/notifications');
-  const [marking, setMarking] = useState(false);
+  const [marking, setMarking] = useState(null);
   const [markError, setMarkError] = useState(null);
 
-  async function markAllRead() {
-    setMarking(true);
+  async function markRead(id = null) {
+    if (marking !== null) return;
+    setMarking(id ?? 'all');
     setMarkError(null);
     try {
-      await apiRequest('/notifications/read', { method: 'PUT' });
+      await apiRequest(id === null ? '/notifications/read' : `/notifications/${id}/read`, { method: 'PUT' });
       refreshUnreadNotifications();
       retry();
     } catch (requestError) {
       setMarkError(requestError);
     } finally {
-      setMarking(false);
+      setMarking(null);
     }
   }
 
@@ -41,8 +42,8 @@ function NotificationInbox() {
     <section aria-label="Recent notifications" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p role="status" className="text-sm text-[var(--mv-text-secondary)]">{data.unreadCount} unread</p>
-        <Button size="sm" variant="outline" leftIcon={CheckCheck} loading={marking} disabled={!data.unreadCount}
-          onClick={markAllRead}>Mark all as read</Button>
+        <Button size="sm" variant="outline" leftIcon={CheckCheck} loading={marking === 'all'}
+          disabled={marking !== null || !data.unreadCount} onClick={() => markRead()}>Mark all as read</Button>
       </div>
       {markError && <RequestError error={markError} />}
       <ul className="divide-y divide-[var(--mv-border)] rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)]">
@@ -59,6 +60,10 @@ function NotificationInbox() {
               <time dateTime={createdAt} className="block text-xs text-[var(--mv-text-secondary)]">
                 {dateFormat.format(new Date(createdAt))}
               </time>
+              {!isRead && (
+                <Button size="sm" variant="ghost" className="-ml-3" loading={marking === id} disabled={marking !== null}
+                  aria-label={`Mark notification from ${username} as read`} onClick={() => markRead(id)}>Mark as read</Button>
+              )}
             </div>
             {!isRead && <span className="shrink-0 rounded-full bg-[var(--mv-accent-soft)] px-2 py-1 text-xs font-semibold text-[var(--mv-accent-text)]">Unread</span>}
           </li>

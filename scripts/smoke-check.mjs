@@ -45,6 +45,7 @@ async function runChecks(base, connection) {
   assert.deepEqual(await request('/stories', 200), { stories: [] });
   await request('/library', 401);
   await request('/notifications/unread-count', 401);
+  await request('/notifications/1/read', 401, { method: 'PUT' });
   const credentials = { email: 'smoke@example.invalid', password: 'Smoke-only-test-password' };
   const { user } = await request('/auth/register', 201, {
     method: 'POST', body: { username: 'SmokeReader', ...credentials },
@@ -93,8 +94,9 @@ async function runChecks(base, connection) {
   await request(`${listPath}/stories/${id}`, 204, { method: 'PUT' });
   assert.deepEqual((await request(listPath, 200)).stories.map((entry) => entry.id), [id]);
   await request('/auth/logout', 204, { method: 'POST' });
+  const visitorCredentials = { email: 'visitor@example.invalid', password: credentials.password };
   const { user: visitor } = await request('/auth/register', 201, {
-    method: 'POST', body: { username: 'SmokeVisitor', email: 'visitor@example.invalid', password: credentials.password },
+    method: 'POST', body: { username: 'SmokeVisitor', ...visitorCredentials },
   });
   assert.equal((await request(`/library/${id}`, 200)).chapter, null);
   assert.deepEqual((await request('/library/history/recent', 200)).entries, []);
@@ -119,19 +121,35 @@ async function runChecks(base, connection) {
   assert.deepEqual(await request('/notifications', 200), { notifications: [], unreadCount: 0 });
   assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 0 });
   await request('/auth/logout', 204, { method: 'POST' });
+  await request('/auth/register', 201, {
+    method: 'POST', body: { username: 'SecondFollower', email: 'follower@example.invalid', password: credentials.password },
+  });
+  await request(followPath, 200, { method: 'PUT' });
+  await request('/auth/logout', 204, { method: 'POST' });
   await request('/auth/login', 200, { method: 'POST', body: credentials });
   const inbox = await request('/notifications', 200);
-  assert.equal(inbox.unreadCount, 1);
-  assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 1 });
-  assert.equal(inbox.notifications.length, 1);
-  assert.equal(inbox.notifications[0].username, 'SmokeVisitor');
-  assert.equal(inbox.notifications[0].isRead, false);
+  assert.equal(inbox.unreadCount, 2);
+  assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 2 });
+  assert.deepEqual(inbox.notifications.map(({ username, isRead }) => [username, isRead]),
+    [['SecondFollower', false], ['SmokeVisitor', false]]);
+  const readPath = `/notifications/${inbox.notifications[0].id}/read`;
+  await request('/auth/logout', 204, { method: 'POST' });
+  await request('/auth/login', 200, { method: 'POST', body: visitorCredentials });
+  await request(readPath, 404, { method: 'PUT' });
+  await request('/auth/logout', 204, { method: 'POST' });
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 2 });
+  await request(readPath, 204, { method: 'PUT' });
+  await request(readPath, 204, { method: 'PUT' });
+  const partiallyRead = await request('/notifications', 200);
+  assert.equal(partiallyRead.unreadCount, 1);
+  assert.deepEqual(partiallyRead.notifications.map(({ isRead }) => isRead), [true, false]);
   await request('/notifications/read', 204, { method: 'PUT' });
   const readInbox = await request('/notifications', 200);
   assert.equal(readInbox.unreadCount, 0);
   assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 0 });
-  assert.equal(readInbox.notifications[0].isRead, true);
-  console.log('Passed following, notification deduplication, and recipient privacy checks.');
+  assert.ok(readInbox.notifications.every(({ isRead }) => isRead));
+  console.log('Passed following, notification deduplication, individual and bulk read, and recipient privacy checks.');
 
   const { reviews } = await request(reviewPath, 200);
   assert.equal(reviews[0].username, visitor.username);
