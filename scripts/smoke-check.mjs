@@ -8,6 +8,7 @@ const tables = [
   'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
   'reading_progress', 'reading_history', 'reading_lists', 'reading_list_items',
   'user_profiles', 'user_follows', 'follow_notifications',
+  'story_reviews', 'discussion_comments', 'discussion_comment_votes',
 ];
 
 async function createFixtures(connection) {
@@ -91,13 +92,25 @@ async function runChecks(base, connection) {
   await request(`${listPath}/stories/${id}`, 204, { method: 'PUT' });
   assert.deepEqual((await request(listPath, 200)).stories.map((entry) => entry.id), [id]);
   await request('/auth/logout', 204, { method: 'POST' });
-  await request('/auth/register', 201, {
+  const { user: visitor } = await request('/auth/register', 201, {
     method: 'POST', body: { username: 'SmokeVisitor', email: 'visitor@example.invalid', password: credentials.password },
   });
   assert.equal((await request(`/library/${id}`, 200)).chapter, null);
   assert.deepEqual((await request('/library/history/recent', 200)).entries, []);
   await request(listPath, 404);
   console.log('Passed automatic and manual progress, private history, and custom list checks.');
+
+  const reviewPath = `${storyPath}/reviews`;
+  const discussionPath = `/stories/${chapterStoryId}/discussions/1`;
+  await request(reviewPath, 204, {
+    method: 'PUT', body: { rating: 4, body: 'A spoiler review.', containsSpoilers: true },
+  });
+  const { id: commentId } = await request(discussionPath, 201, {
+    method: 'POST', body: { body: 'A chapter spoiler.', containsSpoilers: true },
+  });
+  const votePath = `${discussionPath}/${commentId}/vote`;
+  await request(votePath, 403, { method: 'PUT' });
+  await request('/admin/moderation', 403);
 
   const followPath = '/profiles/SmokeReader/follow';
   assert.equal((await request(followPath, 200, { method: 'PUT' })).isFollowing, true);
@@ -115,6 +128,28 @@ async function runChecks(base, connection) {
   assert.equal(readInbox.unreadCount, 0);
   assert.equal(readInbox.notifications[0].isRead, true);
   console.log('Passed following, notification deduplication, and recipient privacy checks.');
+
+  const { reviews } = await request(reviewPath, 200);
+  assert.equal(reviews[0].username, visitor.username);
+  assert.equal(reviews[0].containsSpoilers, true);
+  assert.equal(reviews[0].rating, 4);
+  for (const method of ['PUT', 'PUT', 'DELETE']) {
+    const cast = method === 'PUT';
+    const vote = await request(votePath, 200, { method });
+    assert.equal(vote.helpfulCount, cast ? 1 : 0);
+    assert.equal(vote.viewerVoted, cast);
+  }
+  const { entries: comments } = await request('/admin/moderation?type=comments', 200);
+  assert.equal(comments[0].id, commentId);
+  assert.equal(comments[0].chapter, 1);
+  assert.equal(comments[0].containsSpoilers, true);
+  const { entries: reviewQueue } = await request('/admin/moderation?type=reviews', 200);
+  assert.equal(reviewQueue[0].userId, visitor.id);
+  await request(`/admin/moderation/comments/${commentId}`, 204, { method: 'DELETE' });
+  await request(`/admin/moderation/reviews/${id}/${visitor.id}`, 204, { method: 'DELETE' });
+  assert.deepEqual((await request(reviewPath, 200)).reviews, []);
+  assert.deepEqual((await request('/admin/moderation?type=comments', 200)).entries, []);
+  console.log('Passed spoiler reviews, chapter comments, helpful votes, and moderation checks.');
 }
 
 const pool = createDatabase();

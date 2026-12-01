@@ -39,7 +39,7 @@ Start `npm run dev:api` and `npm run dev` in two terminals, then open the URL pr
 
 ## Verify and demonstrate
 
-Run `npm run test:smoke` with the configured MySQL server running. The smoke test uses temporary tables to exercise registration, sign-in, admin publishing and reading source changes, automatic and manual progress, private reading history and lists, and follower notifications. Run `npm run build` to verify the production bundle.
+Run `npm run test:smoke` with the configured MySQL server running. The smoke test uses temporary tables to exercise registration, sign-in, admin publishing and reading source changes, automatic and manual progress, private reading history and lists, follower notifications, spoiler reviews, chapter comments, helpful votes, and moderation. Run `npm run build` to verify the production bundle.
 
 For a browser demo:
 
