@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button';
 import { Checkbox } from '../components/ui/Checkbox';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
+import { PageHeading } from '../components/ui/PageHeading';
 import { RequestError } from '../components/ui/RequestError';
 import { Select } from '../components/ui/Select';
 import { getOngoingStories, getReadableStories, getTrendingStories } from '../data/catalog';
@@ -105,16 +106,9 @@ export default function BrowsePage() {
 
   return (
     <Container className="py-8 sm:py-12">
-      <header className="border-y border-dashed border-[var(--mv-border-strong)] py-5 sm:py-7">
-        <h1 className="font-mono text-2xl font-bold sm:text-4xl">
-          Browse stories
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-[var(--mv-text-secondary)] sm:text-base">
-          Search by title, author, or genre. Filter by format or find stories with free reading links.
-        </p>
-      </header>
+      <PageHeading title="Browse stories" description="Search by title, author, or genre. Use the filters to narrow your results." />
 
-      <section aria-labelledby="browse-results" className="mt-8 sm:mt-10">
+      <section aria-labelledby="browse-results">
         <nav aria-label="Catalog collections" className="mb-4 flex flex-wrap gap-2">
           {[['', 'All stories'], ['readable', 'Free reading links'], ['ongoing', 'Ongoing']].map(([value, label]) => {
             const active = (searchParams.get('sort') ?? '') === value;
@@ -144,7 +138,7 @@ export default function BrowsePage() {
             <Button type="submit" size="lg" leftIcon={Search}>Search</Button>
           </form>
           {data && (
-            <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,12rem))_auto] lg:justify-start">
+            <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
               <Select label="Format" value={format}
                 options={[{ value: '', label: 'All formats' }, ...FORMAT_OPTIONS]}
                 onChange={(event) => updateBrowseParams({ format: event.target.value })} />

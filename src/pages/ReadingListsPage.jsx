@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
+import { PageHeading } from '../components/ui/PageHeading';
 import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
@@ -37,9 +38,9 @@ function ListDirectory() {
 
   return (
     <>
-      <form onSubmit={createList} className="flex flex-wrap items-end gap-3 rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
-        <Input label="New list name" name="name" required maxLength={80} disabled={pending} className="min-w-44 flex-1" />
-        <Button type="submit" loading={pending} leftIcon={ListPlus}>Create list</Button>
+      <form onSubmit={createList} className="grid items-end gap-3 border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
+        <Input label="New list name" name="name" required maxLength={80} disabled={pending} className="min-w-0" />
+        <Button type="submit" size="lg" loading={pending} leftIcon={ListPlus}>Create list</Button>
       </form>
       {createError && <RequestError error={createError} />}
       {loading && <p role="status" className="text-sm">Loading reading lists.</p>}
@@ -116,8 +117,8 @@ function ListDetail({ listId }) {
               changeList({ method: 'PATCH', name: new FormData(event.currentTarget).get('name') });
             }}>
               <Input label="List name" name="name" required maxLength={80} autoFocus defaultValue={data.list.name} disabled={Boolean(pending)} />
-              <Button type="submit" loading={pending === 'PATCH'}>Save name</Button>
-              <Button variant="ghost" disabled={Boolean(pending)} onClick={() => {
+              <Button type="submit" size="lg" loading={pending === 'PATCH'}>Save name</Button>
+              <Button variant="ghost" size="lg" disabled={Boolean(pending)} onClick={() => {
                 setRenaming(false);
                 setActionError(null);
               }}>Cancel</Button>
@@ -150,17 +151,19 @@ export default function ReadingListsPage() {
   const { listId } = useParams();
   const { user, loading, error, retry } = useAuth();
   return (
-    <Container className="space-y-5 py-8 sm:max-w-3xl sm:py-12">
-      <Link to={listId ? listsPath : '/library'} className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--mv-accent-text)]">
-        <ArrowLeft className="size-4" aria-hidden="true" /> {listId ? 'All reading lists' : 'My library'}
-      </Link>
-      <h1 className="text-3xl font-extrabold sm:text-4xl">Reading lists</h1>
-      {error ? <RequestError error={error} retry={retry} /> : loading ? (
-        <p role="status" className="text-sm">Loading your account.</p>
-      ) : !user ? (
-        <EmptyState title="Sign in to view your reading lists"
-          action={<Button as={Link} to="/login" state={{ returnTo: listId ? `${listsPath}/${listId}` : listsPath }}>Sign in</Button>} />
-      ) : listId ? <ListDetail key={`${user.id}:${listId}`} listId={listId} /> : <ListDirectory key={user.id} />}
+    <Container className="py-8 sm:py-12">
+      <PageHeading title="Reading lists" />
+      <div className="max-w-4xl space-y-5">
+        <Link to={listId ? listsPath : '/library'} className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--mv-accent-text)]">
+          <ArrowLeft className="size-4" aria-hidden="true" /> {listId ? 'All reading lists' : 'My library'}
+        </Link>
+        {error ? <RequestError error={error} retry={retry} /> : loading ? (
+          <p role="status" className="text-sm">Loading your account.</p>
+        ) : !user ? (
+          <EmptyState title="Sign in to view your reading lists"
+            action={<Button as={Link} to="/login" state={{ returnTo: listId ? `${listsPath}/${listId}` : listsPath }}>Sign in</Button>} />
+        ) : listId ? <ListDetail key={`${user.id}:${listId}`} listId={listId} /> : <ListDirectory key={user.id} />}
+      </div>
     </Container>
   );
 }

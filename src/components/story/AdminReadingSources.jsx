@@ -67,11 +67,11 @@ export function AdminReadingSources({ storyId }) {
         <ul className="divide-y divide-[var(--mv-border)] border-y border-[var(--mv-border)]">
           {data.sources.map((source) => (
             <li key={source.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-[10rem]">
                 <p className="wrap-anywhere text-sm font-semibold">{source.provider}</p>
                 <p className="wrap-anywhere text-xs text-[var(--mv-text-secondary)]">{source.url}</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" disabled={pending || Boolean(editor)}
                   aria-label={`Edit ${source.provider}`} onClick={() => openEditor(source)}>Edit</Button>
                 <Button size="sm" variant="ghost" disabled={pending || Boolean(editor)}

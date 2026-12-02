@@ -9,6 +9,7 @@ import { AdminBadge } from '../components/ui/AdminBadge';
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
 import { EmptyState } from '../components/ui/EmptyState';
+import { PageHeading } from '../components/ui/PageHeading';
 import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
@@ -163,11 +164,7 @@ export default function LibraryPage() {
   const auth = useAuth();
   return (
     <Container className="py-8 sm:py-12">
-      <header className="mb-6">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--mv-accent-text)]">Your personal collection</p>
-        <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">My library</h1>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--mv-text-secondary)]">Keep your reading progress and stories you want to come back to together.</p>
-      </header>
+      <PageHeading title="My library" />
       {auth.error ? <RequestError error={auth.error} retry={auth.retry} /> : auth.loading ? (
         <StoryGrid loading skeletonCount={6} />
       ) : auth.user ? (

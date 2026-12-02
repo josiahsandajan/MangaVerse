@@ -129,27 +129,27 @@ export default function StoryPage() {
       {story && (
         <div className="mt-5 grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)] sm:gap-6 lg:gap-x-10">
           <StoryCover story={story} className="sm:row-span-2" />
-          <header>
+          <header className="min-w-0">
             <div className="flex flex-wrap gap-2">
               <Badge variant="accent">{FORMAT_LABELS[story.format]}</Badge>
               <Badge variant="neutral" className="capitalize">{story.status}</Badge>
             </div>
-            <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl lg:text-5xl">{story.title}</h1>
+            <h1 className="mt-2 text-2xl font-extrabold sm:mt-3 sm:text-4xl lg:text-5xl">{story.title}</h1>
             <p className="mt-1 text-[var(--mv-text-secondary)]">
               By {credit?.name === story.author ? (
                 <>
                   <a href={credit.url}
-                    className="inline-flex items-center gap-1 font-semibold text-[var(--mv-accent-text)] underline underline-offset-4">
+                    className="inline wrap-anywhere font-semibold text-[var(--mv-accent-text)] underline underline-offset-4">
                     {story.author}
                     <span className="sr-only"> ({credit.label})</span>
-                    <ExternalLink className="size-3" aria-hidden="true" />
+                    <ExternalLink className="ml-1" aria-hidden="true" />
                   </a>
                   <span className="ml-2 text-xs">{credit.label}</span>
                 </>
               ) : story.author}
             </p>
-            <ul aria-label="Genres" className="mt-4 flex flex-wrap gap-2">
-              {story.genres.map((genre) => <li key={genre}><Badge variant="neutral">{genre}</Badge></li>)}
+            <ul aria-label="Genres" className="mt-3 flex flex-wrap gap-2">
+              {story.genres.map((genre) => <li className="min-w-0" key={genre}><Badge className="max-w-full wrap-anywhere">{genre}</Badge></li>)}
             </ul>
             {user?.role === 'admin' && (
               <Button as={Link} to={`/admin/stories/${encodeURIComponent(story.id)}/edit`} variant="outline"

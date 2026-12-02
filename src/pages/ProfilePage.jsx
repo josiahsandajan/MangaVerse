@@ -64,11 +64,11 @@ function ProfileDetails({ profile, viewer }) {
 
   return (
     <article className="overflow-hidden rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)]">
-      <header className="flex flex-wrap items-center gap-4 border-b border-[var(--mv-border)] bg-[var(--mv-surface-subtle)] p-5 sm:p-8">
+      <header className="flex flex-wrap items-start gap-4 border-b border-[var(--mv-border)] bg-[var(--mv-surface-subtle)] p-4 sm:items-center sm:p-6">
         <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--mv-accent)] text-2xl font-bold text-[var(--mv-on-accent)]">
           {profile.username.slice(0, 1).toUpperCase()}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[8rem]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="min-w-0 wrap-anywhere text-2xl font-extrabold sm:text-3xl">{profile.username}</h1>
             {profile.isAdmin && <AdminBadge />}
@@ -105,7 +105,7 @@ function ProfileDetails({ profile, viewer }) {
         <ProfileConnections key={`${connectionList}:${connectionList === 'followers' ? followerCount : followingCount}`}
           username={profile.username} direction={connectionList} />
       )}
-      <section aria-labelledby="profile-bio" className="space-y-3 p-5 sm:p-8">
+      <section aria-labelledby="profile-bio" className="space-y-3 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="profile-bio" className="text-lg font-bold">About</h2>
           {isOwner && !editing && (
@@ -145,13 +145,15 @@ function ProfileContent({ username, viewer }) {
   if (error?.status === 404) return <NotFoundPage />;
 
   return (
-    <Container className="space-y-5 py-8 sm:max-w-3xl sm:py-12">
-      <Link to="/browse" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--mv-accent-text)]">
-        <ArrowLeft className="size-4" aria-hidden="true" /> Back to Browse
-      </Link>
-      {loading && <p role="status" className="text-sm">Loading profile.</p>}
-      {error && <RequestError error={error} retry={retry} />}
-      {profile && <ProfileDetails key={profile.username} profile={profile} viewer={viewer} />}
+    <Container className="py-8 sm:py-12">
+      <div className="max-w-4xl space-y-5">
+        <Link to="/browse" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--mv-accent-text)]">
+          <ArrowLeft className="size-4" aria-hidden="true" /> Back to Browse
+        </Link>
+        {loading && <p role="status" className="text-sm">Loading profile.</p>}
+        {error && <RequestError error={error} retry={retry} />}
+        {profile && <ProfileDetails key={profile.username} profile={profile} viewer={viewer} />}
+      </div>
     </Container>
   );
 }

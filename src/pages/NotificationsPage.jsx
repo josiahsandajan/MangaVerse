@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Bell, CheckCheck, UserPlus } from '../components/ui/AsciiIcons';
 import { Link } from 'react-router-dom';
+import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
 import { EmptyState } from '../components/ui/EmptyState';
+import { PageHeading } from '../components/ui/PageHeading';
 import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
@@ -52,20 +54,22 @@ function NotificationInbox() {
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--mv-accent-soft)] text-[var(--mv-accent-text)]">
               <UserPlus className="size-4" aria-hidden="true" />
             </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="wrap-anywhere text-sm">
-                <Link className="font-semibold text-[var(--mv-accent-text)] hover:underline"
-                  to={`/profile/${encodeURIComponent(username)}`}>{username}</Link> followed you.
-              </p>
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="min-w-0 wrap-anywhere text-sm">
+                  <Link className="font-semibold text-[var(--mv-accent-text)] hover:underline"
+                    to={`/profile/${encodeURIComponent(username)}`}>{username}</Link> followed you.
+                </p>
+                {!isRead && <Badge variant="accent" className="shrink-0">Unread</Badge>}
+              </div>
               <time dateTime={createdAt} className="block text-xs text-[var(--mv-text-secondary)]">
                 {dateFormat.format(new Date(createdAt))}
               </time>
               {!isRead && (
-                <Button size="sm" variant="ghost" className="-ml-3" loading={marking === id} disabled={marking !== null}
+                <Button size="sm" variant="outline" loading={marking === id} disabled={marking !== null}
                   aria-label={`Mark notification from ${username} as read`} onClick={() => markRead(id)}>Mark as read</Button>
               )}
             </div>
-            {!isRead && <span className="shrink-0 rounded-full bg-[var(--mv-accent-soft)] px-2 py-1 text-xs font-semibold text-[var(--mv-accent-text)]">Unread</span>}
           </li>
         ))}
       </ul>
@@ -77,14 +81,16 @@ export default function NotificationsPage() {
   const { user, loading, error, retry } = useAuth();
 
   return (
-    <Container className="space-y-5 py-8 sm:max-w-3xl sm:py-12">
-      <h1 className="text-3xl font-extrabold sm:text-4xl">Notifications</h1>
-      {error ? <RequestError error={error} retry={retry} /> : loading ? (
-        <p role="status" className="text-sm">Loading your account.</p>
-      ) : user ? <NotificationInbox key={user.id} /> : (
-        <EmptyState icon={Bell} title="Sign in to view notifications"
-          action={<Button as={Link} to="/login" state={{ returnTo: '/notifications' }}>Sign in</Button>} />
-      )}
+    <Container className="py-8 sm:py-12">
+      <PageHeading title="Notifications" />
+      <div className="max-w-4xl">
+        {error ? <RequestError error={error} retry={retry} /> : loading ? (
+          <p role="status" className="text-sm">Loading your account.</p>
+        ) : user ? <NotificationInbox key={user.id} /> : (
+          <EmptyState icon={Bell} title="Sign in to view notifications"
+            action={<Button as={Link} to="/login" state={{ returnTo: '/notifications' }}>Sign in</Button>} />
+        )}
+      </div>
     </Container>
   );
 }

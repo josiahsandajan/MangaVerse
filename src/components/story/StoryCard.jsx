@@ -57,7 +57,7 @@ export function StoryCard({ story }) {
           <p className="mb-1 font-mono text-[0.675rem] font-semibold text-[var(--mv-accent-text)]">
             <span aria-hidden="true">[</span>{formatLabel}<span aria-hidden="true">]</span>
           </p>
-          <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--mv-text-primary)]">
+          <h3 className="line-clamp-2 min-h-[2lh] wrap-anywhere text-sm font-semibold leading-snug text-[var(--mv-text-primary)]">
             {story.title}
           </h3>
           <p className="mt-0.5 truncate text-xs text-[var(--mv-text-secondary)]">
@@ -69,7 +69,7 @@ export function StoryCard({ story }) {
             </p>
           )}
           {(story.rating !== null || story.chapters !== null) && (
-            <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--mv-text-muted)]">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--mv-text-muted)]">
               {story.rating !== null && (
                 <>
                   <Star className="h-3 w-3 shrink-0 fill-[var(--mv-warning)] text-[var(--mv-warning)]" aria-hidden="true" />
