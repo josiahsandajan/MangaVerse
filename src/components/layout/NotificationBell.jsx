@@ -1,4 +1,4 @@
-import { Bell } from 'lucide-react';
+import { Bell } from '../ui/AsciiIcons';
 
 export function NotificationBell({ count = 0 }) {
   const hasUnread = count > 0;

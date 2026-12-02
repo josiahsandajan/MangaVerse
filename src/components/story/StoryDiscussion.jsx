@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { MessagesSquare, ThumbsUp } from 'lucide-react';
+import { MessagesSquare, ThumbsUp } from '../ui/AsciiIcons';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../data/api';

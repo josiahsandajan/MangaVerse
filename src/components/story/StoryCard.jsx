@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { FORMAT_LABELS } from '../../data/mockStories';
-import { CheckCircle2, PauseCircle, Star } from 'lucide-react';
+import { CheckCircle2, PauseCircle, Star } from '../ui/AsciiIcons';
 import { StoryCover } from './StoryCover';
 
 function StatusIndicator({ status }) {

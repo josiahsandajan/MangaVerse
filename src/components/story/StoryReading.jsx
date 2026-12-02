@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BookOpen, ExternalLink } from 'lucide-react';
+import { BookOpen, ExternalLink } from '../ui/AsciiIcons';
 import { apiRequest } from '../../data/api';
 import { getLinkedChapters } from '../../data/chapterLinks';
 import { Button } from '../ui/Button';

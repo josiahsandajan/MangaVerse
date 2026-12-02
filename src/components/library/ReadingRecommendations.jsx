@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from '../ui/AsciiIcons';
 import { useApiData } from '../../hooks/useApiData';
 import { StoryCard } from '../story/StoryCard';
 import { StoryGrid } from '../story/StoryGrid';

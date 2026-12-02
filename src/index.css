@@ -2,6 +2,7 @@
 @import "./styles/tokens.css";
 @import "./styles/textures.css";
 @import "./styles/edition.css";
+@import "./styles/ascii.css";
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 

@@ -1,4 +1,4 @@
-import { Shield } from 'lucide-react';
+import { Shield } from './AsciiIcons';
 import { Badge } from './Badge';
 
 export function AdminBadge() {

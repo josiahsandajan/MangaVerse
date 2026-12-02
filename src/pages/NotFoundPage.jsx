@@ -1,23 +1,21 @@
 import { Link } from 'react-router-dom';
 import { Container } from '../components/ui/Container';
-import { ContourLines } from '../components/textures/ContourLines';
-import { Home, ArrowLeft } from 'lucide-react';
+import { Home, ArrowLeft } from '../components/ui/AsciiIcons';
 
 export default function NotFoundPage() {
   return (
-    <ContourLines className="flex min-h-[60vh] items-center py-16">
+    <div className="flex min-h-[60vh] items-center py-16">
       <Container className="max-w-lg text-center">
-        <p className="select-none font-[family-name:var(--font-mono)] text-6xl font-bold text-[var(--mv-accent-soft)]" aria-hidden="true">
-          404
+        <p className="select-none font-mono text-5xl font-bold text-[var(--mv-accent-text)]" aria-hidden="true">
+          [404]
         </p>
         <h1 className="mt-2 text-2xl font-bold text-[var(--mv-text-primary)]">
           Page not found
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[var(--mv-text-secondary)]">
-          This page doesn't exist yet — or has been moved. Head back to discover
-          your next story.
+          Check the address or return to the homepage.
         </p>
-        <div className="mt-6 flex justify-center gap-3">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             to="/"
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-transparent bg-[var(--mv-accent)] px-4 text-sm font-medium text-[var(--mv-on-accent)] shadow-[var(--mv-shadow-xs)] transition-colors duration-150 hover:bg-[var(--mv-accent-hover)]"
@@ -35,6 +33,6 @@ export default function NotFoundPage() {
           </button>
         </div>
       </Container>
-    </ContourLines>
+    </div>
   );
 }

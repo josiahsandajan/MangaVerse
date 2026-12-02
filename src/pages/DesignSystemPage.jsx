@@ -10,7 +10,7 @@ import {
   Search,
   Sparkles,
   Type,
-} from 'lucide-react';
+} from '../components/ui/AsciiIcons';
 import {
   Alert,
   Badge,

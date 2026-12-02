@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, Bookmark, CheckCircle2, Library, LogOut } from 'lucide-react';
+import { ArrowRight, BookOpen, Bookmark, CheckCircle2, Library, LogOut } from '../components/ui/AsciiIcons';
 import { Link } from 'react-router-dom';
 import { ReadingHistory } from '../components/library/ReadingHistory';
 import { ReadingRecommendations } from '../components/library/ReadingRecommendations';

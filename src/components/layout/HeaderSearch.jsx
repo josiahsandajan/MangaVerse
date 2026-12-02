@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, X } from 'lucide-react';
+import { Search, X } from '../ui/AsciiIcons';
 
 export function HeaderSearch() {
   const [isOpen, setIsOpen] = useState(false);

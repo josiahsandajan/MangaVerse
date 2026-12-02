@@ -1,5 +1,4 @@
 import { useId } from 'react';
-import { Check } from 'lucide-react';
 
 export function Checkbox({
   label,
@@ -25,7 +24,7 @@ export function Checkbox({
         .filter(Boolean)
         .join(' ')}
     >
-      <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
+      <span className="relative flex h-5 w-6 shrink-0 items-center justify-center">
         <input
           id={checkboxId}
           type="checkbox"
@@ -38,15 +37,12 @@ export function Checkbox({
         <span
           aria-hidden="true"
           className={[
-            'flex h-5 w-5 items-center justify-center rounded-md border transition-colors duration-150',
-            'border-[var(--mv-border-strong)] bg-[var(--mv-surface)]',
-            'peer-checked:border-[var(--mv-accent)] peer-checked:bg-[var(--mv-accent)]',
+            'whitespace-pre font-mono text-sm font-bold text-[var(--mv-text-secondary)]',
+            'peer-checked:text-[var(--mv-accent-text)]',
             'peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--mv-accent-ring)]',
           ].join(' ')}
         >
-          {checked && (
-            <Check className="h-3.5 w-3.5 text-[var(--mv-on-accent)]" strokeWidth={2.5} />
-          )}
+          {checked ? '[x]' : '[ ]'}
         </span>
       </span>
       {(label || description) && (

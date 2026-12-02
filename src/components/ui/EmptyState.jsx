@@ -1,4 +1,4 @@
-import { BookOpen } from 'lucide-react';
+import { BookOpen } from './AsciiIcons';
 
 export function EmptyState({
   icon: Icon = BookOpen,
@@ -10,7 +10,7 @@ export function EmptyState({
   return (
     <div
       className={[
-        'mv-texture-contour relative flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--mv-border-strong)] bg-[var(--mv-surface)] px-6 py-12 text-center',
+        'flex flex-col items-center justify-center border border-dashed border-[var(--mv-border-strong)] bg-[var(--mv-surface)] px-6 py-12 text-center',
         className,
       ]
         .filter(Boolean)

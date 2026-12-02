@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from './AsciiIcons';
 
 export function Select({
   label,

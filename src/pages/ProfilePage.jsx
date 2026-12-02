@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Pencil, UserPlus } from 'lucide-react';
+import { ArrowLeft, Pencil, UserPlus } from '../components/ui/AsciiIcons';
 import { Link, useParams } from 'react-router-dom';
 import { ProfileConnections } from '../components/profile/ProfileConnections';
 import { AdminBadge } from '../components/ui/AdminBadge';

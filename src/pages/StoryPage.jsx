@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ExternalLink, Pencil } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Pencil } from '../components/ui/AsciiIcons';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { StoryReading } from '../components/story/StoryReading';
 import { StoryDiscussion } from '../components/story/StoryDiscussion';

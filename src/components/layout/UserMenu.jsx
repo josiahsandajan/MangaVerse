@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, BookMarked, BookPlus, ChevronDown, LogOut, Shield, UserRound } from 'lucide-react';
+import { Bell, BookMarked, BookPlus, ChevronDown, LogOut, Shield, UserRound } from '../ui/AsciiIcons';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useUnreadNotifications } from '../../hooks/useUnreadNotifications';

@@ -10,15 +10,15 @@ All core visual tokens are defined as CSS custom properties in `src/styles/token
 
 | Token | Light Theme | Dark Theme | Purpose |
 | --- | --- | --- | --- |
-| `--mv-bg` | `#F7F8FC` | `#0F1117` | Page background |
-| `--mv-surface` | `#FFFFFF` | `#161923` | Primary card and surface background |
-| `--mv-surface-subtle` | `#F1F3F9` | `#1D2130` | Secondary surface / subtle containers |
-| `--mv-surface-elevated` | `#FFFFFF` | `#202536` | Elevated cards and popovers |
-| `--mv-accent` | `#635BDB` | `#635BDB` | Primary interactive fill (white text >= 4.5:1) |
-| `--mv-accent-text` | `#564ED1` | `#9B95F7` | Accent text, icons, and focus outlines |
-| `--mv-text-primary` | `#171923` | `#F3F5FA` | Headings and primary copy |
-| `--mv-text-secondary` | `#667085` | `#A1A9BC` | Supporting copy and metadata |
-| `--mv-border` | `#E6E8EF` | `#272C3D` | Default hairline borders |
+| `--mv-bg` | `#F8F2E7` | `#1D1916` | Page background |
+| `--mv-surface` | `#FFFAF2` | `#25201C` | Primary card and surface background |
+| `--mv-surface-subtle` | `#F1E8DA` | `#302923` | Secondary surface and controls |
+| `--mv-surface-elevated` | `#FFFDF8` | `#342C25` | Elevated cards and popovers |
+| `--mv-accent` | `#A93322` | `#B53F2C` | Primary interactive fill |
+| `--mv-accent-text` | `#972C1E` | `#F6A187` | Accent text, glyphs, and focus outlines |
+| `--mv-text-primary` | `#261E18` | `#FFF1E1` | Headings and primary copy |
+| `--mv-text-secondary` | `#615447` | `#D1BDA7` | Supporting copy and metadata |
+| `--mv-border` | `#E1D5C4` | `#41362D` | Default borders |
 | `--mv-success` | `#16845B` | `#2FB37E` | Success states |
 | `--mv-warning` | `#B7791F` | `#E09F3E` | Warning states |
 | `--mv-error` | `#D14343` | `#F06464` | Error / destructive states |
@@ -26,12 +26,9 @@ All core visual tokens are defined as CSS custom properties in `src/styles/token
 
 ### Typography & Layout
 
-- **Headings (`--font-heading`)**: `Manrope`
-- **Interface (`--font-sans`)**: `Inter`
-- **Novel Reading (`--font-reading`)**: `Literata` (adjustable size and line-height)
-- **Monospace / ASCII (`--font-mono`)**: `JetBrains Mono`
+- **Interface and headings** use `JetBrains Mono` with system monospace fallbacks.
 - **Container (`Container`)**: Max width `1280px` with responsive horizontal padding (`16px` mobile, `24px` tablet, `40px` desktop).
-- **Card Radius**: `12px–16px` (`rounded-xl` / `rounded-2xl`).
+- **Panels and controls** have square corners. Dashed rules separate panels, and brackets identify badges and checkbox states.
 
 ## 2. Theme Implementation
 
@@ -48,7 +45,7 @@ All eight treatments live in `src/styles/textures.css` and `src/components/textu
 1. **Paper Texture (`PaperTexture` / `.mv-texture-paper`)**: Inline SVG `fractalNoise` overlay for reading surfaces and editorial cards.
 2. **Halftone (`HalftoneOverlay` / `.mv-texture-halftone`)**: Pure CSS `radial-gradient` dot matrix for manga-inspired promotional callouts.
 3. **Grainy Gradients (`GrainyGradient` / `.mv-texture-grainy`)**: Layered radial gradients with subtle noise grain for hero and featured sections.
-4. **Contour Lines (`ContourLines` / `.mv-texture-contour`)**: Repeating SVG topographic paths for section backgrounds and `EmptyState`.
+4. **Contour Lines (`ContourLines` / `.mv-texture-contour`)**: Repeating SVG topographic paths in the texture showcase.
 5. **ASCII & Pixels (`AsciiPixelAccent` / `.mv-texture-ascii`)**: Monospace tags with crisp pixel-notched borders.
 6. **Blurred Photos (`BlurredBackdrop` / `.mv-texture-blurred-img`)**: Separate atmospheric backdrop image blurred behind a theme-aware scrim (`--mv-blur-scrim`). Never applied to actual manga covers.
 7. **Dithered Images (`DitheredArtwork` + `scripts/generate-dithered-assets.mjs`)**: Build-time Floyd-Steinberg duotone dithering using `sharp`, generating static light/dark PNGs in `src/assets/dithered/` via `npm run assets:dither` (automatically executed in `prebuild`).
@@ -78,7 +75,7 @@ import {
 } from './components/ui';
 ```
 
-All icons must come from `lucide-react`. Never use emojis in the application UI.
+Use the text glyphs in `src/components/ui/AsciiIcons.jsx` for interface icons. Pair a glyph with visible text or an accessible label on its control. Leave story artwork and reader-written text in their original form.
 
 ## 5. Performance & Accessibility
 

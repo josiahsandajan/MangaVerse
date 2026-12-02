@@ -39,20 +39,14 @@ export function Switch({
         disabled={disabled}
         onClick={() => onChange?.(!checked)}
         className={[
-          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150',
+          'inline-flex min-h-8 min-w-14 shrink-0 items-center justify-center border px-1 font-mono text-xs font-bold transition-colors duration-150',
           'cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
           checked
-            ? 'border-[var(--mv-accent)] bg-[var(--mv-accent)]'
+            ? 'border-[var(--mv-accent)] bg-[var(--mv-accent)] text-[var(--mv-on-accent)]'
             : 'border-[var(--mv-border-strong)] bg-[var(--mv-surface-subtle)]',
         ].join(' ')}
       >
-        <span
-          aria-hidden="true"
-          className={[
-            'inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-150',
-            checked ? 'translate-x-6' : 'translate-x-1',
-          ].join(' ')}
-        />
+        <span aria-hidden="true">{checked ? '[on]' : '[off]'}</span>
       </button>
     </div>
   );

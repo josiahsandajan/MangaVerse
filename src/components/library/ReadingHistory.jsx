@@ -1,4 +1,4 @@
-import { History } from 'lucide-react';
+import { History } from '../ui/AsciiIcons';
 import { Link } from 'react-router-dom';
 import { useApiData } from '../../hooks/useApiData';
 import { RequestError } from '../ui/RequestError';

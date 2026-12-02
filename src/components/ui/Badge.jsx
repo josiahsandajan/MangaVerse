@@ -22,7 +22,7 @@ export function Badge({
   return (
     <span
       className={[
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-5',
+        'mv-tag inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs font-medium leading-5',
         BADGE_VARIANTS[variant] || BADGE_VARIANTS.neutral,
         className,
       ]

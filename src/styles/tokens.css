@@ -5,10 +5,10 @@
  */
 :root {
   /* Font stacks. index.css maps these to Tailwind's font-sans/heading/reading/mono. */
-  --mv-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --mv-font-heading: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mv-font-body: var(--mv-font-mono);
+  --mv-font-heading: var(--mv-font-mono);
   --mv-font-reading: 'Literata', Georgia, Cambria, 'Times New Roman', serif;
-  --mv-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --mv-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, Menlo, monospace;
 
   /* Layout (Container: max-w-[1280px], px-4 / sm:px-6 / lg:px-10) */
   --mv-content-width: 1280px;

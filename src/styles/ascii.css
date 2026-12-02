@@ -1,0 +1,64 @@
+#root {
+  --mv-shadow-xs: none;
+  --mv-shadow-sm: none;
+  --mv-shadow-md: 3px 3px 0 var(--mv-border-strong);
+}
+
+#root :where([class*="rounded"]) {
+  border-radius: 0;
+}
+
+#root main :where(section, article, form, aside)[class~="border"] {
+  border-style: dashed;
+  border-color: var(--mv-border-strong);
+}
+
+#root main h1 {
+  overflow-wrap: anywhere;
+}
+
+#root input[type="checkbox"] {
+  accent-color: var(--mv-accent);
+}
+
+#root main h1:not(.home-directory h1)::before {
+  content: "// " / "";
+  color: var(--mv-accent-text);
+}
+
+.mv-glyph {
+  min-inline-size: max-content;
+  padding-block: 0;
+  font: 700 0.78rem/1 var(--mv-font-mono);
+  text-align: center;
+  white-space: pre;
+}
+
+.mv-command {
+  font-family: var(--mv-font-mono);
+}
+
+.mv-tag::before { content: "[" / ""; }
+.mv-tag::after { content: "]" / ""; }
+
+.mv-tag::before, .mv-tag::after {
+  opacity: 0.75;
+}
+
+.mv-command[aria-busy="true"] .mv-glyph {
+  animation: mv-command-pending 900ms steps(2, jump-none) infinite alternate;
+}
+
+@keyframes mv-command-pending {
+  to { opacity: 0.45; }
+}
+
+.mv-auth-panel {
+  background: var(--mv-surface-subtle);
+  border-inline-end: 1px dashed var(--mv-border-strong);
+}
+
+.mv-auth-symbol {
+  color: var(--mv-accent-text);
+  font: 700 1.15rem/1.15 var(--mv-font-mono);
+}

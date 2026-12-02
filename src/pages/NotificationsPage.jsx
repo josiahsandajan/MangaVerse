@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, CheckCheck, UserPlus } from 'lucide-react';
+import { Bell, CheckCheck, UserPlus } from '../components/ui/AsciiIcons';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';

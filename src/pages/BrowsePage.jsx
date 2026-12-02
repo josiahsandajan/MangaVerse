@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Search } from 'lucide-react';
+import { Search } from '../components/ui/AsciiIcons';
 import { Link, useSearchParams } from 'react-router-dom';
 import { StoryCard } from '../components/story/StoryCard';
 import { StoryGrid } from '../components/story/StoryGrid';
@@ -107,7 +107,7 @@ export default function BrowsePage() {
     <Container className="py-8 sm:py-12">
       <header className="border-y border-dashed border-[var(--mv-border-strong)] py-5 sm:py-7">
         <h1 className="font-mono text-2xl font-bold sm:text-4xl">
-          <span className="mv-ascii" aria-hidden="true">// </span>Browse stories
+          Browse stories
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[var(--mv-text-secondary)] sm:text-base">
           Search by title, author, or genre. Filter by format or find stories with free reading links.

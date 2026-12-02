@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from './AsciiIcons';
 
 const VARIANT_CLASSES = {
   primary:
@@ -49,7 +49,7 @@ export function Button({
       disabled={isNativeButton ? isDisabled : undefined}
       aria-busy={loading || undefined}
       className={[
-        'inline-flex items-center justify-center font-medium transition-colors duration-150 select-none',
+        'mv-command inline-flex items-center justify-center font-medium transition-colors duration-150 select-none',
         'cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary,
         iconOnly
@@ -62,7 +62,7 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+        <Loader2 className="shrink-0" aria-hidden="true" />
       ) : (
         LeftIcon && <LeftIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
       )}

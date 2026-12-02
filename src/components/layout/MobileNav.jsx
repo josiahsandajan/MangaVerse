@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
-  BookMarked,
   BookOpen,
   Compass,
   X,
-} from 'lucide-react';
+} from '../ui/AsciiIcons';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useAuth } from '../../context/AuthContext';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -68,9 +67,7 @@ export function MobileNav({ isOpen, onClose }) {
         {/* Drawer header */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-[var(--mv-border)] px-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--mv-accent)] text-white">
-              <BookMarked className="h-4 w-4" aria-hidden="true" />
-            </div>
+            <span className="mv-brand-mark" aria-hidden="true">[MV]</span>
             <span className="font-[family-name:var(--font-heading)] text-base font-bold tracking-tight">
               MangaVerse
             </span>
