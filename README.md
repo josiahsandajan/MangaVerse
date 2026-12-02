@@ -26,6 +26,8 @@ The starter catalog includes 16 fictional examples and two titles with external 
 
 Open **Free reading links** on Home or Browse to find the linked titles. **Mother of Learning** is available in full on Royal Road. **One Piece** links to MANGA Plus, where free chapter availability depends on the provider.
 
+Admins can set **Cover image URL** under **Add a story** or **Edit story** using a direct HTTPS image link. Leave it blank to use the title's default cover. Run `npm run db:setup` on existing databases before starting this version to add the optional cover URL field.
+
 ## Run locally
 
 Use Node.js 22.12+ and MySQL 8.0+. Create a MySQL database and a dedicated account with access to that database. Keep the MySQL password in a local `.env` file derived from `.env.example`.

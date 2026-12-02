@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS stories (
   status ENUM('ongoing', 'completed', 'hiatus') NOT NULL,
   description TEXT,
   cover_gradient VARCHAR(240) NOT NULL,
+  cover_url VARCHAR(1024),
   genres JSON NOT NULL,
   chapters INT UNSIGNED,
   rating DECIMAL(2,1),

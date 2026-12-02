@@ -1,12 +1,15 @@
+import { STARTER_COVER_URLS } from '../src/data/coverUrls.js';
+
 export const STORY_COLUMNS = `
   s.id, s.title, s.author, s.format, s.status, s.description,
-  s.cover_gradient AS coverGradient, s.genres, s.chapters, s.rating,
+  s.cover_gradient AS coverGradient, s.cover_url AS coverUrl, s.genres, s.chapters, s.rating,
   s.is_new AS isNew, s.is_trending AS isTrending
 `;
 
 export function presentStory(row) {
   return {
     ...row,
+    coverUrl: row.coverUrl ?? STARTER_COVER_URLS.get(row.id) ?? null,
     rating: row.rating === null ? null : Number(row.rating),
     isNew: Boolean(row.isNew),
     isTrending: Boolean(row.isTrending),

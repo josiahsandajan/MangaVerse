@@ -65,8 +65,20 @@ async function runChecks(base, connection) {
   assert.equal(await grantAdmin(connection, user.username), 'already-admin');
   assert.equal((await request('/auth/session', 200)).user.role, 'admin');
   const story = { title: 'Smoke Test Story', author: 'Smoke Author', format: 'manga', status: 'ongoing', genres: ['Fantasy'], chapters: 10 };
-  const { id } = await request('/admin/stories', 201, { method: 'POST', body: story });
+  const coverUrl = 'https://example.invalid/cover.webp';
+  const { id } = await request('/admin/stories', 201, { method: 'POST', body: { ...story, coverUrl } });
   const storyPath = `/stories/${id}`;
+  const adminStoryPath = `/admin/stories/${id}`;
+  assert.equal((await request(storyPath, 200)).story.coverUrl, coverUrl);
+  assert.equal((await request('/stories', 200)).stories.find((entry) => entry.id === id).coverUrl, coverUrl);
+  await request(adminStoryPath, 400, { method: 'PUT', body: { ...story, coverUrl: 'http://example.invalid/cover.png' } });
+  await request(adminStoryPath, 204, { method: 'PUT', body: story });
+  assert.equal((await request(storyPath, 200)).story.coverUrl, coverUrl, 'An update without a cover must preserve the existing URL.');
+  const newCoverUrl = 'https://example.invalid/new-cover.jpg';
+  await request(adminStoryPath, 204, { method: 'PUT', body: { ...story, coverUrl: newCoverUrl } });
+  assert.equal((await request(storyPath, 200)).story.coverUrl, newCoverUrl);
+  await request(adminStoryPath, 204, { method: 'PUT', body: { ...story, coverUrl: '' } });
+  assert.equal((await request(storyPath, 200)).story.coverUrl, null);
   const sourcePath = `/admin/stories/${id}/sources`;
   const sourceInput = { provider: 'Smoke Publisher', sourceUrl: 'https://example.invalid/read', freeSource: true };
   await request(sourcePath, 400, { method: 'POST', body: { ...sourceInput, freeSource: false } });
@@ -77,7 +89,7 @@ async function runChecks(base, connection) {
   assert.equal((await request(storyPath, 200)).story.sources[0].url, editedSource.sourceUrl);
   await request(`${sourcePath}/${source.id}`, 204, { method: 'DELETE' });
   assert.deepEqual((await request(storyPath, 200)).story.sources, []);
-  console.log('Passed admin publishing and free reading source checks.');
+  console.log('Passed admin publishing, cover image URLs, and free reading source checks.');
 
   const [provider, sourceUrl] = STARTER_READING_SOURCES.get('mother-of-learning');
   const chapterSource = { provider, sourceUrl, freeSource: true };

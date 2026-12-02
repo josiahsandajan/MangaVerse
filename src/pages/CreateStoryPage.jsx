@@ -69,6 +69,9 @@ function StoryForm({ story }) {
         </div>
         <Textarea label="Synopsis (optional)" name="description" rows={4} maxLength={3000}
           defaultValue={story?.description ?? ''} />
+        <Input label="Cover image URL (optional)" name="coverUrl" type="url" maxLength={1024}
+          defaultValue={story?.coverUrl ?? ''}
+          helperText="Paste a direct HTTPS image URL. Leave blank to use this title’s default cover." />
         <Input label="Edition group (optional)" name="editionGroup" maxLength={80} defaultValue={story?.editionGroup ?? ''}
           pattern={'[a-z0-9]+(?:\\-[a-z0-9]+)*'} placeholder="example-series"
           helperText="Use the same lowercase group key on every edition of a work. Clear the field to unlink this edition." />

@@ -39,6 +39,14 @@ try {
   for (const statement of schema.split(';').map((sql) => sql.trim()).filter(Boolean)) {
     await database.query(statement);
   }
+  const [coverColumns] = await database.query("SHOW COLUMNS FROM stories WHERE Field = 'cover_url'");
+  if (coverColumns.length === 0) {
+    try {
+      await database.query('ALTER TABLE stories ADD COLUMN cover_url VARCHAR(1024)');
+    } catch (error) {
+      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+    }
+  }
   const stories = [...linkedStories, ...MOCK_STORIES];
   await withTransaction(database, async (connection) => {
     for (const [index, story] of stories.entries()) {
