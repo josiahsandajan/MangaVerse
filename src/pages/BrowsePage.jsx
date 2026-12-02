@@ -16,7 +16,7 @@ import { useApiData } from '../hooks/useApiData';
 
 const COLLECTIONS = new Map([
   ['trending', { title: 'Trending stories', select: getTrendingStories }],
-  ['readable', { title: 'Read now', select: getReadableStories }],
+  ['readable', { title: 'Free reading links', select: getReadableStories }],
   ['ongoing', { title: 'Ongoing stories', select: getOngoingStories }],
   ['newest', { title: 'Ongoing stories', select: getOngoingStories }],
 ]);
@@ -116,7 +116,7 @@ export default function BrowsePage() {
 
       <section aria-labelledby="browse-results" className="mt-8 sm:mt-10">
         <nav aria-label="Catalog collections" className="mb-4 flex flex-wrap gap-2">
-          {[['', 'All stories'], ['readable', 'Read now'], ['ongoing', 'Ongoing']].map(([value, label]) => {
+          {[['', 'All stories'], ['readable', 'Free reading links'], ['ongoing', 'Ongoing']].map(([value, label]) => {
             const active = (searchParams.get('sort') ?? '') === value;
             const next = new URLSearchParams(searchParams);
             next.delete('page');

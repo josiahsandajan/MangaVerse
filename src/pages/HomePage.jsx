@@ -45,8 +45,6 @@ export default function HomePage() {
   const readable = getReadableStories(stories);
   const trending = getTrendingStories(stories);
   const featured = readable[0] ?? trending[0] ?? stories[0];
-  const shelf = readable.length > 3 ? readable : [...readable, ...stories.filter((story) => !story.readingProvider)];
-  const shelfSort = readable.length > 3 ? '?sort=readable' : '';
 
   return (
     <Container className="home-edition py-7 sm:py-10">
@@ -90,16 +88,17 @@ export default function HomePage() {
         <>
           <section aria-labelledby="home-shelf-title" className="home-shelf">
             <div className="home-index-heading">
-              <h2 id="home-shelf-title"><span aria-hidden="true">// </span>{shelfSort ? 'Free to read' : 'From the catalog'}</h2>
-              <Link to={`/browse${shelfSort}`}>See all <span aria-hidden="true">{'->'}</span></Link>
+              <h2 id="home-shelf-title"><span aria-hidden="true">// </span>Free reading links</h2>
+              <Link to="/browse?sort=readable" aria-label="Browse titles with free reading links">
+                See all <span aria-hidden="true">{'->'}</span>
+              </Link>
             </div>
             <StoryGrid loading={loading} skeletonCount={6}>
-              {shelf.slice(0, 6).map((story) => <StoryCard key={story.id} story={story} />)}
+              {readable.slice(0, 6).map((story) => <StoryCard key={story.id} story={story} />)}
             </StoryGrid>
-            {!loading && shelf.length === 0 && <p className="home-index-message">No titles in the catalog yet.</p>}
+            {!loading && readable.length === 0 && <p className="home-index-message">No free reading links have been added yet.</p>}
           </section>
           <div className="home-indexes">
-            {!shelfSort && <StoryIndex title="Free to read" sort="readable" stories={readable} loading={loading} />}
             <StoryIndex title="Trending" sort="trending" stories={trending} loading={loading} />
             <StoryIndex title="Ongoing" sort="ongoing" stories={getOngoingStories(stories)} loading={loading} />
           </div>
