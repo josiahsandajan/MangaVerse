@@ -176,23 +176,29 @@
 .story-cover {
   position: relative;
   aspect-ratio: 2 / 3;
+  container-type: inline-size;
   overflow: hidden;
   background: var(--mv-surface-subtle);
 }
 
+.story-cover-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  border: 1px solid var(--mv-border-strong);
+  color: var(--mv-text-secondary);
+  font: 700 clamp(0.75rem, 26cqi, 2.75rem)/1 var(--mv-font-mono);
+}
+
 .story-cover-image {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-.story-cover-atlas {
-  position: absolute;
-  /* Each square tile is center-cropped into a 2:3 cover. */
-  width: 450%;
-  height: 200%;
-  max-width: none;
+  background: var(--mv-surface-subtle);
 }
 
 .story-cover::after {
