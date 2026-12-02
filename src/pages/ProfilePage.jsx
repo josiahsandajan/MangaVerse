@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Pencil, UserPlus } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { ProfileConnections } from '../components/profile/ProfileConnections';
 import { AdminBadge } from '../components/ui/AdminBadge';
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
@@ -23,6 +24,7 @@ function ProfileDetails({ profile, viewer }) {
   const [followState, setFollowState] = useState(null);
   const [followPending, setFollowPending] = useState(false);
   const [followError, setFollowError] = useState(null);
+  const [connectionList, setConnectionList] = useState(null);
   const { isFollowing, followerCount, followingCount } = followState ?? profile;
   const profilePath = `/profile/${encodeURIComponent(profile.username)}`;
 
@@ -85,12 +87,24 @@ function ProfileDetails({ profile, viewer }) {
             Sign in to follow
           </Button>
         ))}
-        <p aria-live="polite" className="flex basis-full flex-wrap gap-x-4 gap-y-1 text-sm text-[var(--mv-text-secondary)]">
-          <span><strong className="text-[var(--mv-text-primary)]">{followerCount}</strong> {followerCount === 1 ? 'follower' : 'followers'}</span>
-          <span><strong className="text-[var(--mv-text-primary)]">{followingCount}</strong> following</span>
-        </p>
+        <div className="flex basis-full flex-wrap gap-2">
+          <Button size="sm" variant="outline" aria-expanded={connectionList === 'followers'}
+            aria-controls={connectionList === 'followers' ? 'profile-connections' : undefined}
+            onClick={() => setConnectionList(connectionList === 'followers' ? null : 'followers')}>
+            {followerCount} {followerCount === 1 ? 'follower' : 'followers'}
+          </Button>
+          <Button size="sm" variant="outline" aria-expanded={connectionList === 'following'}
+            aria-controls={connectionList === 'following' ? 'profile-connections' : undefined}
+            onClick={() => setConnectionList(connectionList === 'following' ? null : 'following')}>
+            {followingCount} following
+          </Button>
+        </div>
         {followError && <div className="basis-full"><RequestError error={followError} /></div>}
       </header>
+      {connectionList && (
+        <ProfileConnections key={`${connectionList}:${connectionList === 'followers' ? followerCount : followingCount}`}
+          username={profile.username} direction={connectionList} />
+      )}
       <section aria-labelledby="profile-bio" className="space-y-3 p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="profile-bio" className="text-lg font-bold">About</h2>

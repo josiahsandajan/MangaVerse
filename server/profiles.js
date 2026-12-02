@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { withTransaction } from './db.js';
 
+const FOLLOW_PAGE_SIZE = 20;
+
 function validUsername(username) {
   return /^[A-Za-z0-9_]{3,24}$/.test(username);
 }
@@ -41,6 +43,30 @@ export function createProfiles(database, { readUser, requireUser }) {
         username: row.username, bio: row.bio ?? '', joinedAt: row.joinedAt, isAdmin: Boolean(row.isAdmin), ...follows,
       },
     });
+  });
+
+  router.get('/:username/connections/:direction', async (request, response) => {
+    const { username, direction } = request.params;
+    const { after } = request.query;
+    if (!validUsername(username) || (direction !== 'followers' && direction !== 'following')) {
+      return response.status(404).json({ error: 'Profile connections not found.' });
+    }
+    if (after !== undefined && (typeof after !== 'string' || !validUsername(after))) {
+      return response.status(400).json({ error: 'Invalid reader cursor.' });
+    }
+    const [[profile]] = await database.execute('SELECT id FROM users WHERE username = ?', [username]);
+    if (!profile) return response.status(404).json({ error: 'Profile not found.' });
+
+    const followers = direction === 'followers';
+    const [rows] = await database.execute(
+      `SELECT u.username, (u.role = 'admin') AS isAdmin FROM user_follows AS f
+       JOIN users AS u ON u.id = f.${followers ? 'follower_id' : 'followed_id'}
+       WHERE f.${followers ? 'followed_id' : 'follower_id'} = ? AND u.username > ?
+       ORDER BY u.username LIMIT ?`,
+      [profile.id, after ?? '', FOLLOW_PAGE_SIZE + 1]
+    );
+    const readers = rows.slice(0, FOLLOW_PAGE_SIZE).map(({ username, isAdmin }) => ({ username, isAdmin: Boolean(isAdmin) }));
+    response.json({ readers, nextCursor: rows.length > FOLLOW_PAGE_SIZE ? readers.at(-1).username : null });
   });
 
   async function changeFollow(request, response) {

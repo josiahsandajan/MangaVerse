@@ -172,6 +172,28 @@ async function runChecks(base, connection) {
   assert.deepEqual((await request(reviewPath, 200)).reviews, []);
   assert.deepEqual((await request('/admin/moderation?type=comments', 200)).entries, []);
   console.log('Passed spoiler reviews, chapter comments, helpful votes, and moderation checks.');
+
+  for (let index = 0; index < 20; index += 1) {
+    const username = `PagingReader${String(index).padStart(2, '0')}`;
+    const [fixture] = await connection.execute('INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)',
+      [username, `${username}@example.invalid`, 'fixture-only']);
+    await connection.execute('INSERT INTO user_follows (follower_id, followed_id) VALUES (?, ?)', [fixture.insertId, user.id]);
+  }
+  await request('/auth/logout', 204, { method: 'POST' });
+  const followers = '/profiles/SmokeReader/connections/followers';
+  const firstPage = await request(followers, 200);
+  assert.equal(firstPage.readers.length, 20);
+  assert.equal(firstPage.nextCursor, 'PagingReader19');
+  assert.deepEqual(await request(`${followers}?after=${firstPage.nextCursor}`, 200), {
+    readers: [{ username: 'SecondFollower', isAdmin: false }, { username: 'SmokeVisitor', isAdmin: false }], nextCursor: null,
+  });
+  assert.deepEqual(await request('/profiles/SmokeVisitor/connections/following', 200), {
+    readers: [{ username: 'SmokeReader', isAdmin: true }], nextCursor: null,
+  });
+  assert.deepEqual(await request('/profiles/SmokeVisitor/connections/followers', 200), { readers: [], nextCursor: null });
+  await request(`${followers}?after=bad%20cursor`, 400);
+  await request('/profiles/UnknownReader/connections/followers', 404);
+  console.log('Passed public profile connections, pagination, and validation checks.');
 }
 
 const pool = createDatabase();

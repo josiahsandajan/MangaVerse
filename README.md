@@ -12,7 +12,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Open **Other editions** on a grouped story to find related adaptations. Each edition has its own reading links and progress.
 - Register, sign in, and open story details and external reading links.
 - Open **My profile** from the account menu to edit your public bio. Open other readers' profiles from comments and reviews. An **Admin** badge identifies administrators on their profiles and posts.
-- Follow or unfollow readers from their profiles. Profiles show how many readers they follow and how many follow them.
+- Follow or unfollow readers from their profiles. Open the follower or following count to see the readers in that list.
 - Open **Notifications** from the account menu to see your latest 30 new-follower notifications. Mark alerts as read individually or all at once.
 - Save a story to your library and return to the last chapter you recorded.
 - Create private reading lists from **My library → Reading lists** and add titles from their story pages.
