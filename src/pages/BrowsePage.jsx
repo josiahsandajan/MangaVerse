@@ -6,6 +6,7 @@ import { StoryGrid } from '../components/story/StoryGrid';
 import { HalftoneRamp } from '../components/textures/HalftoneRamp';
 import { Container } from '../components/ui/Container';
 import { Button } from '../components/ui/Button';
+import { Checkbox } from '../components/ui/Checkbox';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
 import { RequestError } from '../components/ui/RequestError';
@@ -35,8 +36,10 @@ export default function BrowsePage() {
   const format = Object.hasOwn(FORMAT_LABELS, requestedFormat) ? requestedFormat : '';
   const requestedGenre = searchParams.get('genre')?.toLowerCase();
   const genre = genres.find((value) => value.toLowerCase() === requestedGenre) ?? '';
+  const freeReadingOnly = searchParams.get('free') === '1';
   const selectedStories = collection ? collection.select(catalog) : catalog;
-  const stories = selectedStories.filter((story) =>
+  const availableStories = freeReadingOnly ? getReadableStories(selectedStories) : selectedStories;
+  const stories = availableStories.filter((story) =>
     (!format || story.format === format)
     && (!genre || story.genres.includes(genre))
     && (!searchText || [story.title, story.author, ...story.genres].some(
@@ -72,7 +75,7 @@ export default function BrowsePage() {
             Browse stories
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[var(--mv-text-secondary)] sm:text-base">
-            Search by title, author, or genre, then filter by format to find the right fit.
+            Search by title, author, or genre. Filter by format or find stories with free reading links.
           </p>
         </div>
       </header>
@@ -113,10 +116,14 @@ export default function BrowsePage() {
               <Select label="Genre" value={genre}
                 options={[{ value: '', label: 'All genres' }, ...genres.map((value) => ({ value, label: value }))]}
                 onChange={(event) => updateBrowseParams({ genre: event.target.value })} />
-              <Button variant="outline" size="lg" disabled={!format && !genre}
-                onClick={() => updateBrowseParams({ format: '', genre: '' })}>
+              <Button variant="outline" size="lg" disabled={!format && !genre && !freeReadingOnly}
+                onClick={() => updateBrowseParams({ format: '', genre: '', free: '' })}>
                 Clear filters
               </Button>
+              {searchParams.get('sort') !== 'readable' && (
+                <Checkbox className="sm:col-span-3" name="free" label="Free reading links only" checked={freeReadingOnly}
+                  onChange={(event) => updateBrowseParams({ free: event.target.checked ? '1' : '' })} />
+              )}
             </div>
           )}
         </div>
