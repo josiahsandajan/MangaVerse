@@ -39,6 +39,8 @@ Start `npm run dev:api` and `npm run dev` in two terminals, then open the URL pr
 
 ## Verify and demonstrate
 
+To set up an admin for your demo, register the account through MangaVerse. Then, as the database operator, run `npm run admin:grant -- DemoReader` from the project folder, substituting the account's MangaVerse username. Refresh MangaVerse to load the updated role. The command uses the database configured in `.env`.
+
 Run `npm run test:smoke` with the configured MySQL server running. The smoke test uses temporary tables to exercise registration, sign-in, admin publishing and reading source changes, automatic and manual progress, private reading history and lists, follower notifications, spoiler reviews, chapter comments, helpful votes, and moderation. Run `npm run build` to verify the production bundle.
 
 For a browser demo:

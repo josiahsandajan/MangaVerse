@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createApp } from '../server/app.js';
+import { grantAdmin } from '../server/adminAccounts.js';
 import { createDatabase } from '../server/db.js';
 
 const tables = [
@@ -58,7 +59,10 @@ async function runChecks(base, connection) {
   await request('/admin/stories', 403, { method: 'POST', body: {} });
   console.log('Passed public catalog, registration, sign-in, and reader access checks.');
 
-  await connection.execute("UPDATE users SET role = 'admin' WHERE id = ?", [user.id]);
+  assert.equal(await grantAdmin(connection, 'UnregisteredReader'), 'missing');
+  assert.equal(await grantAdmin(connection, user.username), 'granted');
+  assert.equal(await grantAdmin(connection, user.username), 'already-admin');
+  assert.equal((await request('/auth/session', 200)).user.role, 'admin');
   const story = { title: 'Smoke Test Story', author: 'Smoke Author', format: 'manga', status: 'ongoing', genres: ['Fantasy'], chapters: 10 };
   const { id } = await request('/admin/stories', 201, { method: 'POST', body: story });
   const storyPath = `/stories/${id}`;
