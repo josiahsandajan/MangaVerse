@@ -22,6 +22,21 @@ const COLLECTIONS = new Map([
   ['newest', { title: 'Ongoing stories', select: getOngoingStories }],
 ]);
 const FORMAT_OPTIONS = Object.entries(FORMAT_LABELS).map(([value, label]) => ({ value, label }));
+const titleCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+function compareTitles(a, b) {
+  return titleCollator.compare(a.title, b.title);
+}
+
+const ORDERS = new Map([
+  ['title-asc', { label: 'Title A–Z', compare: compareTitles }],
+  ['title-desc', { label: 'Title Z–A', compare: (a, b) => compareTitles(b, a) }],
+  ['chapters-desc', { label: 'Most chapters', compare: (a, b) => (b.chapters ?? -1) - (a.chapters ?? -1) || compareTitles(a, b) }],
+]);
+const ORDER_OPTIONS = [
+  { value: '', label: 'Catalog order' },
+  ...Array.from(ORDERS, ([value, { label }]) => ({ value, label })),
+];
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -37,6 +52,8 @@ export default function BrowsePage() {
   const requestedGenre = searchParams.get('genre')?.toLowerCase();
   const genre = genres.find((value) => value.toLowerCase() === requestedGenre) ?? '';
   const freeReadingOnly = searchParams.get('free') === '1';
+  const requestedOrder = searchParams.get('order');
+  const order = ORDERS.get(requestedOrder);
   const selectedStories = collection ? collection.select(catalog) : catalog;
   const availableStories = freeReadingOnly ? getReadableStories(selectedStories) : selectedStories;
   const stories = availableStories.filter((story) =>
@@ -46,6 +63,7 @@ export default function BrowsePage() {
       (value) => value.toLowerCase().includes(searchText)
     ))
   );
+  if (order) stories.sort(order.compare);
   const storyCount = `${stories.length} ${stories.length === 1 ? 'story' : 'stories'}`;
 
   useEffect(() => {
@@ -109,19 +127,21 @@ export default function BrowsePage() {
             <Button type="submit" size="lg" leftIcon={Search}>Search</Button>
           </form>
           {data && (
-            <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,12rem)_auto] sm:justify-start">
+            <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,12rem))_auto] lg:justify-start">
               <Select label="Format" value={format}
                 options={[{ value: '', label: 'All formats' }, ...FORMAT_OPTIONS]}
                 onChange={(event) => updateBrowseParams({ format: event.target.value })} />
               <Select label="Genre" value={genre}
                 options={[{ value: '', label: 'All genres' }, ...genres.map((value) => ({ value, label: value }))]}
                 onChange={(event) => updateBrowseParams({ genre: event.target.value })} />
+              <Select label="Sort by" value={order ? requestedOrder : ''} options={ORDER_OPTIONS}
+                onChange={(event) => updateBrowseParams({ order: event.target.value })} />
               <Button variant="outline" size="lg" disabled={!format && !genre && !freeReadingOnly}
                 onClick={() => updateBrowseParams({ format: '', genre: '', free: '' })}>
                 Clear filters
               </Button>
               {searchParams.get('sort') !== 'readable' && (
-                <Checkbox className="sm:col-span-3" name="free" label="Free reading links only" checked={freeReadingOnly}
+                <Checkbox className="sm:col-span-full" name="free" label="Free reading links only" checked={freeReadingOnly}
                   onChange={(event) => updateBrowseParams({ free: event.target.checked ? '1' : '' })} />
               )}
             </div>
