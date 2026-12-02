@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Bookmark, CheckCircle2, Library, LogOut } from 'l
 import { Link } from 'react-router-dom';
 import { ReadingHistory } from '../components/library/ReadingHistory';
 import { ReadingRecommendations } from '../components/library/ReadingRecommendations';
+import { StoryCover } from '../components/story/StoryCover';
 import { StoryGrid } from '../components/story/StoryGrid';
 import { AdminBadge } from '../components/ui/AdminBadge';
 import { Button } from '../components/ui/Button';
@@ -25,8 +26,7 @@ function LibraryShelf({ id, title, stories, onRemove, removing, showContinue = f
           <li key={story.id} className="rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)]">
             <Link to={`/story/${story.id}`}
               className="flex items-center gap-3 rounded-t-xl p-3 hover:bg-[var(--mv-surface-subtle)] sm:gap-4">
-              <span className="aspect-[2/3] w-10 shrink-0 rounded-md" aria-hidden="true"
-                style={{ background: story.coverGradient }} />
+              <StoryCover story={story} className="w-10 shrink-0 rounded-md" />
               <div className="min-w-0 flex-1">
                 <h3 className="break-words text-sm font-semibold sm:text-base">{story.title}</h3>
                 <p className="mt-0.5 text-xs text-[var(--mv-text-secondary)]">{FORMAT_LABELS[story.format]}</p>

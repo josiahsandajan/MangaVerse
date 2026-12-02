@@ -1,4 +1,4 @@
-import { Menu, BookMarked } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Container } from '../ui/Container';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -10,7 +10,7 @@ export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
   return (
     <header
       role="banner"
-      className="sticky top-0 z-30 border-b border-[var(--mv-border)] bg-[var(--mv-surface)]/90 backdrop-blur-md"
+      className="sticky top-0 z-30 border-b border-[var(--mv-border-strong)] bg-[var(--mv-bg)]"
     >
       {/* Skip to main content — only visible on focus */}
       <a
@@ -27,13 +27,8 @@ export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
           aria-label="MangaVerse — go to homepage"
           className="flex shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[var(--mv-accent-ring)] sm:mr-2 sm:gap-2.5"
         >
-          <div
-            aria-hidden="true"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--mv-accent)] text-white"
-          >
-            <BookMarked className="h-4 w-4" />
-          </div>
-          <span className="font-[family-name:var(--font-heading)] text-base font-bold tracking-tight text-[var(--mv-text-primary)]">
+          <span aria-hidden="true" className="mv-brand-mark">[MV]</span>
+          <span className="mv-wordmark">
             MangaVerse
           </span>
         </Link>

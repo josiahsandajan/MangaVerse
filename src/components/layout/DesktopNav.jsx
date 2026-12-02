@@ -1,30 +1,28 @@
 import { NavLink } from 'react-router-dom';
-import { BookOpen, Compass } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { to: '/browse', label: 'Browse', icon: Compass },
-  { to: '/library', label: 'Library', icon: BookOpen },
+  { to: '/browse', label: 'Browse' },
+  { to: '/library', label: 'Library' },
 ];
 
 export function DesktopNav() {
   return (
     <nav aria-label="Main navigation" className="hidden lg:flex lg:items-center lg:gap-1">
-      {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+      {NAV_ITEMS.map(({ to, label }) => (
         <NavLink
           key={to}
           to={to}
           aria-current={undefined} /* NavLink sets this automatically when active */
           className={({ isActive }) =>
             [
-              'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors duration-150',
+              'inline-flex h-16 items-center border-b-2 px-3 text-sm font-semibold transition-colors duration-150',
               isActive
-                ? 'bg-[var(--mv-accent-soft)] text-[var(--mv-accent-text)]'
-                : 'text-[var(--mv-text-secondary)] hover:bg-[var(--mv-surface-subtle)] hover:text-[var(--mv-text-primary)]',
+                ? 'border-[var(--mv-accent)] text-[var(--mv-accent-text)]'
+                : 'border-transparent text-[var(--mv-text-secondary)] hover:text-[var(--mv-text-primary)]',
             ].join(' ')
           }
         >
-          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {label}
+          <span className="font-mono"><span className="mv-ascii" aria-hidden="true">[</span>{label}<span className="mv-ascii" aria-hidden="true">]</span></span>
         </NavLink>
       ))}
     </nav>

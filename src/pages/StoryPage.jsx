@@ -3,6 +3,7 @@ import { ArrowLeft, ExternalLink, Pencil } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { StoryReading } from '../components/story/StoryReading';
 import { StoryDiscussion } from '../components/story/StoryDiscussion';
+import { StoryCover } from '../components/story/StoryCover';
 import { StoryListPicker } from '../components/story/StoryListPicker';
 import { StoryReviews } from '../components/story/StoryReviews';
 import { Badge } from '../components/ui/Badge';
@@ -127,15 +128,7 @@ export default function StoryPage() {
       {error && <div className="mt-5"><RequestError error={error} retry={retry} /></div>}
       {story && (
         <div className="mt-5 grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)] sm:gap-6 lg:gap-x-10">
-          <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl shadow-[var(--mv-shadow-sm)] sm:row-span-2 sm:rounded-2xl"
-            style={{ background: story.coverGradient }} aria-hidden="true">
-            <span className="absolute -right-3 -top-8 font-[family-name:var(--font-heading)] text-[8rem] font-extrabold leading-none tracking-[-0.12em] text-white/15 sm:-right-6 sm:-top-12 sm:text-[13rem]">
-              {story.title.slice(0, 1)}
-            </span>
-            <span className="absolute inset-x-3 bottom-4 text-balance font-[family-name:var(--font-heading)] text-base font-extrabold leading-tight text-white drop-shadow sm:inset-x-5 sm:bottom-6 sm:text-2xl">
-              {story.title}
-            </span>
-          </div>
+          <StoryCover story={story} className="sm:row-span-2" />
           <header>
             <div className="flex flex-wrap gap-2">
               <Badge variant="accent">{FORMAT_LABELS[story.format]}</Badge>

@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { BookOpen, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { StoryCard } from '../components/story/StoryCard';
 import { StoryGrid } from '../components/story/StoryGrid';
-import { HalftoneRamp } from '../components/textures/HalftoneRamp';
 import { Container } from '../components/ui/Container';
 import { Button } from '../components/ui/Button';
 import { Checkbox } from '../components/ui/Checkbox';
@@ -106,21 +105,13 @@ export default function BrowsePage() {
 
   return (
     <Container className="py-8 sm:py-12">
-      <header className="relative overflow-hidden rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)] px-5 py-7 sm:px-8 sm:py-10">
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-1/2">
-          <HalftoneRamp direction="left" />
-        </div>
-        <div className="relative max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[var(--mv-accent-text)]">
-            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> Find your next read
-          </span>
-          <h1 className="text-3xl font-extrabold text-[var(--mv-text-primary)] sm:text-4xl">
-            Browse stories
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--mv-text-secondary)] sm:text-base">
-            Search by title, author, or genre. Filter by format or find stories with free reading links.
-          </p>
-        </div>
+      <header className="border-y border-dashed border-[var(--mv-border-strong)] py-5 sm:py-7">
+        <h1 className="font-mono text-2xl font-bold sm:text-4xl">
+          <span className="mv-ascii" aria-hidden="true">// </span>Browse stories
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--mv-text-secondary)] sm:text-base">
+          Search by title, author, or genre. Filter by format or find stories with free reading links.
+        </p>
       </header>
 
       <section aria-labelledby="browse-results" className="mt-8 sm:mt-10">
