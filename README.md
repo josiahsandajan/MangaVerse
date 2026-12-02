@@ -52,6 +52,17 @@ For a browser demo:
 
 ## Deploy
 
+### Vercel
+
+Import the GitHub repository into Vercel and leave the root directory at the repository root. `vercel.json` builds the Vite frontend and keeps `/api/*` on the same domain through the Express function. Direct links such as `/browse` and `/story/one-piece` load the React app.
+
+1. Create a hosted MySQL 8.0+ database reachable from Vercel. Run `npm run db:setup` against that database using its database operator credentials before testing the preview.
+2. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in Vercel for each deployment environment that needs database access. Enable `DB_SSL=true` when the host uses TLS with a trusted certificate. Use a separate database or schema for Preview when testing writes.
+3. Set `NODE_ENV=production` and `NODEJS_HELPERS=0` for Preview and Production. This enables production session cookies and lets Express handle the raw request body. Keep database credentials in server-side environment variables.
+4. Deploy a Preview from `feat/discovery`. Open `/api/health` and a direct story URL, then test sign-in and a saved progress update before releasing to the production domain.
+
+### Standalone Node.js host
+
 Use a Node.js host with HTTPS and a reachable MySQL 8.0+ database. Set the database variables from `.env.example`, set `NODE_ENV=production`, and set `PUBLIC_ORIGIN` to the exact public HTTPS origin. Enable `DB_SSL=true` if the database provider requires TLS with a trusted certificate. Configure `TRUST_PROXY_HOPS` to match the hosting proxy, if any.
 
 1. Install build dependencies with `npm ci --include=dev` and build with `npm run build`.

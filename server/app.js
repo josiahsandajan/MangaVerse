@@ -171,8 +171,8 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use((_request, response) => response.status(404).json({ error: 'API endpoint not found.' }));
   app.use('/api', api);
 
-  const index = path.join(staticDir, 'index.html');
-  if (existsSync(index)) {
+  const index = staticDir && path.join(staticDir, 'index.html');
+  if (index && existsSync(index)) {
     app.use(express.static(staticDir));
     app.get('/{*page}', (request, response, next) => {
       if (path.extname(request.path) || !request.accepts('html')) return next();
