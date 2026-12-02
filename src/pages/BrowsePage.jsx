@@ -22,6 +22,7 @@ const COLLECTIONS = new Map([
   ['newest', { title: 'Ongoing stories', select: getOngoingStories }],
 ]);
 const FORMAT_OPTIONS = Object.entries(FORMAT_LABELS).map(([value, label]) => ({ value, label }));
+const PAGE_SIZE = 12;
 const titleCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 function compareTitles(a, b) {
@@ -45,6 +46,8 @@ export default function BrowsePage() {
   const collection = COLLECTIONS.get(searchParams.get('sort'));
   const query = searchParams.get('q')?.trim() ?? '';
   const searchInput = useRef(null);
+  const resultsHeading = useRef(null);
+  const paging = useRef(false);
   const searchText = query.toLowerCase();
   const genres = [...new Set(catalog.flatMap((story) => story.genres))].sort((a, b) => a.localeCompare(b));
   const requestedFormat = searchParams.get('format');
@@ -64,18 +67,40 @@ export default function BrowsePage() {
     ))
   );
   if (order) stories.sort(order.compare);
-  const storyCount = `${stories.length} ${stories.length === 1 ? 'story' : 'stories'}`;
+  const pageCount = Math.max(1, Math.ceil(stories.length / PAGE_SIZE));
+  const requestedPage = searchParams.get('page');
+  const page = /^[1-9]\d*$/.test(requestedPage ?? '') ? Math.min(Number(requestedPage), pageCount) : 1;
+  const firstResult = (page - 1) * PAGE_SIZE;
+  const pageStories = stories.slice(firstResult, firstResult + PAGE_SIZE);
+  const resultRange = pageCount > 1 ? `${firstResult + 1}–${firstResult + pageStories.length} of ` : '';
+  const storyCount = `${resultRange}${stories.length} ${stories.length === 1 ? 'story' : 'stories'}`;
 
   useEffect(() => {
     if (searchInput.current) searchInput.current.value = query;
   }, [query]);
 
+  useEffect(() => {
+    if (!paging.current) return;
+    paging.current = false;
+    resultsHeading.current?.focus({ preventScroll: true });
+    resultsHeading.current?.scrollIntoView({ block: 'start' });
+  }, [page]);
+
   function updateBrowseParams(updates) {
     const next = new URLSearchParams(searchParams);
+    next.delete('page');
     for (const [name, value] of Object.entries(updates)) {
       if (value) next.set(name, value);
       else next.delete(name);
     }
+    setSearchParams(next);
+  }
+
+  function goToPage(nextPage) {
+    paging.current = true;
+    const next = new URLSearchParams(searchParams);
+    if (nextPage === 1) next.delete('page');
+    else next.set('page', String(nextPage));
     setSearchParams(next);
   }
 
@@ -103,6 +128,7 @@ export default function BrowsePage() {
           {[['', 'All stories'], ['readable', 'Read now'], ['ongoing', 'Ongoing']].map(([value, label]) => {
             const active = (searchParams.get('sort') ?? '') === value;
             const next = new URLSearchParams(searchParams);
+            next.delete('page');
             if (value) next.set('sort', value);
             else next.delete('sort');
             return (
@@ -149,7 +175,7 @@ export default function BrowsePage() {
         </div>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
-            <h2 id="browse-results" className="text-xl font-bold text-[var(--mv-text-primary)]">
+            <h2 id="browse-results" ref={resultsHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-bold text-[var(--mv-text-primary)]">
               {query ? 'Search results' : collection?.title ?? 'All stories'}
             </h2>
             <p role="status" className="mt-1 wrap-anywhere text-sm text-[var(--mv-text-secondary)]">
@@ -167,7 +193,7 @@ export default function BrowsePage() {
           <StoryGrid loading skeletonCount={6} />
         ) : stories.length > 0 ? (
           <StoryGrid>
-            {stories.map((story) => (
+            {pageStories.map((story) => (
               <StoryCard key={story.id} story={story} />
             ))}
           </StoryGrid>
@@ -177,6 +203,13 @@ export default function BrowsePage() {
             title="No stories found"
             description="Try a different search or clear your filters."
           />
+        )}
+        {!loading && !error && pageCount > 1 && (
+          <nav aria-label="Browse pages" className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Button variant="outline" disabled={page === 1} onClick={() => goToPage(page - 1)}>Previous</Button>
+            <span className="text-sm text-[var(--mv-text-secondary)]">Page {page} of {pageCount}</span>
+            <Button variant="outline" disabled={page === pageCount} onClick={() => goToPage(page + 1)}>Next</Button>
+          </nav>
         )}
       </section>
     </Container>

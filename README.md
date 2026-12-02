@@ -8,7 +8,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 
 ## What you can do
 
-- Browse, search, and filter a MySQL-backed catalog by format, genre, and free reading link availability. Sort results by title or chapter count.
+- Browse, search, and filter a MySQL-backed catalog by format, genre, and free reading link availability. Sort results by title or chapter count and browse them 12 at a time.
 - Open **Other editions** on a grouped story to find related adaptations. Each edition has its own reading links and progress.
 - Register, sign in, and open story details and external reading links.
 - Open **My profile** from the account menu to edit your public bio. Open other readers' profiles from comments and reviews. An **Admin** badge identifies administrators on their profiles and posts.
