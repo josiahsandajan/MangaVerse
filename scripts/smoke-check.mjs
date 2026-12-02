@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createApp } from '../server/app.js';
 import { grantAdmin } from '../server/adminAccounts.js';
 import { createDatabase } from '../server/db.js';
-import { STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
+import { getLinkedChapters, STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
 
 const tables = [
   'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
@@ -28,6 +28,16 @@ async function createFixtures(connection) {
 }
 
 async function runChecks(base, connection) {
+  for (const storyId of ['tower-of-god', 'omniscient-reader']) {
+    const [provider, listing] = STARTER_READING_SOURCES.get(storyId);
+    const url = new URL(listing);
+    const titleNumber = url.searchParams.get('title_no');
+    assert.deepEqual(getLinkedChapters(storyId, [{ provider, url: `${listing}&ref=preview` }]).map(({ number }) => number), [1, 2]);
+    assert.deepEqual(getLinkedChapters(storyId, [{ provider, url: url.origin + url.pathname }]), []);
+    assert.deepEqual(getLinkedChapters(storyId, [{ provider, url: `${listing}&title_no=999` }]), []);
+    url.searchParams.set('title_no', titleNumber === '95' ? '2154' : '95');
+    assert.deepEqual(getLinkedChapters(storyId, [{ provider, url: url.href }]), []);
+  }
   let cookie;
 
   async function request(path, expectedStatus, { method = 'GET', body } = {}) {

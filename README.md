@@ -22,9 +22,9 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Join general story discussions and discussions for chapters with direct reading links. Mark other readers' comments as helpful.
 - Switch between light and dark themes.
 
-The starter catalog includes 16 fictional examples and two titles with external sources. MangaVerse stores catalog metadata, links, and progress. The source sites serve the reading content.
+The starter catalog includes 16 fictional examples and four titles with external sources. MangaVerse stores catalog metadata, links, and progress. The source sites serve the reading content.
 
-Open **Free reading links** on Home or Browse to find the linked titles. **Mother of Learning** is available in full on Royal Road. **One Piece** links to MANGA Plus, where free chapter availability depends on the provider.
+Open **Free reading links** on Home or Browse to find the linked titles. **Mother of Learning** is available in full on Royal Road. **One Piece** links to MANGA Plus. **Tower of God** and **Omniscient Reader** link to WEBTOON, with direct links for Episodes 1 and 2. Providers set free chapter availability. Run `npm run db:setup` to add new starter titles to an existing database.
 
 Admins can set **Cover image URL** under **Add a story** or **Edit story** using a direct HTTPS image link. Leave it blank to use the title's default cover. Run `npm run db:setup` on existing databases before starting this version to add the optional cover URL field.
 

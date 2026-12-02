@@ -31,6 +31,30 @@ const linkedStories = [
     isTrending: true,
     sources: [STARTER_READING_SOURCES.get('mother-of-learning')],
   },
+  {
+    id: 'tower-of-god',
+    title: 'Tower of God',
+    author: 'SIU',
+    format: 'manhwa',
+    status: 'hiatus',
+    description: 'Bam follows his closest friend into a mysterious tower, where reaching the top means surviving the trials on each floor.',
+    coverGradient: 'linear-gradient(150deg, #172b32, #365950 55%, #a28e59)',
+    genres: ['Action', 'Adventure', 'Fantasy'],
+    chapters: null,
+    sources: [STARTER_READING_SOURCES.get('tower-of-god')],
+  },
+  {
+    id: 'omniscient-reader',
+    title: 'Omniscient Reader',
+    author: 'singNsong, UMI, and Sleepy-C',
+    format: 'manhwa',
+    status: 'ongoing',
+    description: 'When his favorite apocalyptic novel becomes reality, office worker Kim Dokja uses his knowledge of the story to survive and change its course.',
+    coverGradient: 'linear-gradient(150deg, #202041, #4a3d69 55%, #a66056)',
+    genres: ['Action', 'Fantasy', 'Survival'],
+    chapters: null,
+    sources: [STARTER_READING_SOURCES.get('omniscient-reader')],
+  },
 ];
 
 const database = createDatabase();

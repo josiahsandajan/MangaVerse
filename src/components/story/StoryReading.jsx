@@ -7,6 +7,8 @@ import { Button } from '../ui/Button';
 export function StoryReading({ story, trackProgress, savedChapter, onProgressRecorded }) {
   const chapters = getLinkedChapters(story.id, story.sources);
   const nextChapter = savedChapter > 0 ? chapters.find(({ number }) => number === savedChapter + 1) : null;
+  const unit = story.format === 'manhwa' ? 'Episode' : 'Chapter';
+  const unitLower = unit.toLowerCase();
   const [notice, setNotice] = useState('');
   const lastRequest = useRef(0);
 
@@ -17,9 +19,9 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
     try {
       await apiRequest(`/library/${encodeURIComponent(story.id)}/open`, { method: 'POST', body: { chapter } });
       onProgressRecorded();
-      if (request === lastRequest.current) setNotice(`Chapter ${chapter} recorded.`);
+      if (request === lastRequest.current) setNotice(`${unit} ${chapter} recorded.`);
     } catch {
-      if (request === lastRequest.current) setNotice(`Could not record chapter ${chapter}. You can update your progress below.`);
+      if (request === lastRequest.current) setNotice(`Could not record ${unitLower} ${chapter}. You can update your progress below.`);
     }
   }
 
@@ -40,14 +42,14 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
           <Button as="a" href={nextChapter.url} target="_blank" rel="noopener noreferrer"
             rightIcon={ExternalLink} className="mt-3 h-auto min-h-10 wrap-anywhere py-2 text-left" onClick={() => recordChapter(nextChapter.number)}
             onAuxClick={(event) => { if (event.button === 1) recordChapter(nextChapter.number); }}>
-            Continue reading · Chapter {nextChapter.number}<span className="sr-only"> (opens in a new tab)</span>
+            Continue reading · {unit} {nextChapter.number}<span className="sr-only"> (opens in a new tab)</span>
           </Button>
         )}
       </div>
       {chapters.length > 0 && (
         <div className="border-t border-[var(--mv-border)] px-5 pb-2 pt-4">
-          <h3 className="text-sm font-semibold">Chapter links</h3>
-          {trackProgress && <p className="mt-1 text-xs text-[var(--mv-text-secondary)]">Opening a chapter here records it in your library.</p>}
+          <h3 className="text-sm font-semibold">{unit} links</h3>
+          {trackProgress && <p className="mt-1 text-xs text-[var(--mv-text-secondary)]">Opening a link here records it in your library.</p>}
           <ul className="mt-2 divide-y divide-[var(--mv-border)]">
             {chapters.map(({ number, title, provider, url }) => (
               <li key={url}>
@@ -55,7 +57,7 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
                   onAuxClick={(event) => { if (event.button === 1) recordChapter(number); }}
                   className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-[var(--mv-surface-subtle)]">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">Chapter {number} · {title}</span>
+                    <span className="block text-sm font-semibold">{unit} {number}{title && ` · ${title}`}</span>
                     <span className="block text-xs text-[var(--mv-text-secondary)]">{provider}</span>
                     <span className="sr-only"> (opens in a new tab)</span>
                   </span>
@@ -68,13 +70,13 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
         </div>
       )}
       {story.sources.length > 0 && (
-        <ul aria-label="Provider chapter lists"
+        <ul aria-label={`Provider ${unitLower} lists`}
           className="flex flex-wrap gap-2 border-t border-[var(--mv-border)] p-5">
           {story.sources.map(({ provider, url }) => (
             <li key={provider} className="min-w-0 max-w-full">
               <Button as="a" href={url} target="_blank" rel="noopener noreferrer"
                 rightIcon={ExternalLink} variant="outline" size="lg" className="h-auto min-h-11 wrap-anywhere py-2 text-left">
-                Browse chapters on {provider}<span className="sr-only"> (opens in a new tab)</span>
+                Browse {unitLower}s on {provider}<span className="sr-only"> (opens in a new tab)</span>
               </Button>
             </li>
           ))}
