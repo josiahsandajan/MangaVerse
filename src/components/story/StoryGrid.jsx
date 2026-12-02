@@ -10,8 +10,7 @@ export function StoryGrid({ children, loading = false, skeletonCount = 12, class
     <div
       aria-busy={loading || undefined}
       className={[
-        'grid gap-3 sm:gap-4',
-        'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6',
+        'catalog-grid',
         className,
       ]
         .filter(Boolean)

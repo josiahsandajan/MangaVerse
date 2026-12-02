@@ -44,27 +44,27 @@ export default function HomePage() {
   const stories = data?.stories ?? [];
   const readable = getReadableStories(stories);
   const trending = getTrendingStories(stories);
-  const featured = readable[0] ?? trending[0] ?? stories[0];
+  const featured = readable.find((story) => story.coverUrl) ?? readable[0] ?? trending[0] ?? stories[0];
 
   return (
-    <Container className="home-edition py-7 sm:py-10">
+    <Container className="py-5 sm:py-8">
       <div className="home-masthead">
         <section className="home-directory" aria-labelledby="home-title">
-          <h1 id="home-title"><span aria-hidden="true">[</span>MangaVerse<span aria-hidden="true">]</span></h1>
-          <p>Find manga, manhwa, manhua, and novels. Save a title to keep your place between chapters.</p>
+          <h1 id="home-title">Find your <span>next story.</span></h1>
+          <p>Discover manga, manhwa, manhua, and novels. Save titles and pick up where you left off.</p>
           <div className="home-actions">
             <Link to="/browse" className="home-browse">
-              Browse the catalog <span aria-hidden="true">{'->'}</span>
+              Browse stories <span aria-hidden="true">{'->'}</span>
             </Link>
             <Link to="/library" className="home-library">My library</Link>
           </div>
         </section>
 
-        {featured && (
+        {featured ? (
           <Link to={`/story/${featured.id}${featured.readingProvider ? '#reading-sources' : ''}`} className="home-feature">
             <StoryCover story={featured} className="home-feature-cover" />
             <div className="home-feature-copy">
-              <span className="home-feature-format">{FORMAT_LABELS[featured.format] ?? featured.format}</span>
+              <span className="home-feature-format">[{FORMAT_LABELS[featured.format] ?? featured.format}]</span>
               <div>
                 <h2>{featured.title}</h2>
                 <p>{featured.author}</p>
@@ -75,17 +75,19 @@ export default function HomePage() {
               </span>
             </div>
           </Link>
-        )}
+        ) : loading && <div className="home-feature-placeholder animate-pulse" aria-hidden="true" />}
       </div>
 
       <nav aria-label="Browse by format" className="home-formats">
         {Object.entries(FORMAT_LABELS).map(([format, label]) => (
-          <Link key={format} to={`/browse?format=${format}`}>{label}</Link>
+          <Link key={format} to={`/browse?format=${format}`}>
+            <span aria-hidden="true">[</span>{label}<span aria-hidden="true">]</span>
+          </Link>
         ))}
       </nav>
 
       {error ? <RequestError error={error} retry={retry} /> : (
-        <>
+        <div className="home-discovery">
           <section aria-labelledby="home-shelf-title" className="home-shelf">
             <div className="home-index-heading">
               <h2 id="home-shelf-title"><span aria-hidden="true">// </span>Free reading links</h2>
@@ -93,7 +95,7 @@ export default function HomePage() {
                 See all <span aria-hidden="true">{'->'}</span>
               </Link>
             </div>
-            <StoryGrid loading={loading} skeletonCount={6}>
+            <StoryGrid loading={loading} skeletonCount={2}>
               {readable.slice(0, 6).map((story) => <StoryCard key={story.id} story={story} />)}
             </StoryGrid>
             {!loading && readable.length === 0 && <p className="home-index-message">No free reading links have been added yet.</p>}
@@ -102,7 +104,7 @@ export default function HomePage() {
             <StoryIndex title="Trending" sort="trending" stories={trending} loading={loading} />
             <StoryIndex title="Ongoing" sort="ongoing" stories={getOngoingStories(stories)} loading={loading} />
           </div>
-        </>
+        </div>
       )}
     </Container>
   );

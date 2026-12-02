@@ -27,14 +27,8 @@ export function ReadingRecommendations() {
       {data?.recommendations.length > 0 && (
         <StoryGrid>
           {data.recommendations.map(({ story, matchedGenres }) => (
-            <div key={story.id} className="min-w-0">
-              <StoryCard story={story} />
-              {matchedGenres.length > 0 && (
-                <p className="mt-1 break-words px-0.5 text-xs text-[var(--mv-text-secondary)]">
-                  Matches {matchedGenres.join(', ')}
-                </p>
-              )}
-            </div>
+            <StoryCard key={story.id} story={story}
+              detail={matchedGenres.length ? `Matches ${matchedGenres.join(', ')}` : undefined} />
           ))}
         </StoryGrid>
       )}

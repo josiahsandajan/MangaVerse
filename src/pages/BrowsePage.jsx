@@ -109,7 +109,7 @@ export default function BrowsePage() {
       <PageHeading title="Browse stories" description="Search by title, author, or genre. Use the filters to narrow your results." />
 
       <section aria-labelledby="browse-results">
-        <nav aria-label="Catalog collections" className="mb-4 flex flex-wrap gap-2">
+        <nav aria-label="Catalog collections" className="mb-3 flex flex-wrap gap-2">
           {[['', 'All stories'], ['readable', 'Free reading links'], ['ongoing', 'Ongoing']].map(([value, label]) => {
             const active = (searchParams.get('sort') ?? '') === value;
             const next = new URLSearchParams(searchParams);
@@ -118,13 +118,13 @@ export default function BrowsePage() {
             else next.delete('sort');
             return (
               <Button key={label} as={Link} to={next.size ? `/browse?${next}` : '/browse'}
-                variant={active ? 'secondary' : 'ghost'} aria-current={active ? 'page' : undefined}>
+                variant={active ? 'primary' : 'outline'} aria-current={active ? 'page' : undefined}>
                 {label}
               </Button>
             );
           })}
         </nav>
-        <div className="mb-6 space-y-4 rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 shadow-[var(--mv-shadow-xs)] sm:p-5">
+        <div className="mb-7 space-y-4 border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
           <form role="search" aria-label="Browse stories" className="flex flex-col gap-3 sm:flex-row sm:items-end"
             onSubmit={(event) => {
               event.preventDefault();

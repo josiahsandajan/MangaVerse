@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, Bookmark, CheckCircle2, Library, LogOut } from '../components/ui/AsciiIcons';
+import { ArrowRight, LogOut } from '../components/ui/AsciiIcons';
 import { Link } from 'react-router-dom';
 import { ReadingHistory } from '../components/library/ReadingHistory';
 import { ReadingRecommendations } from '../components/library/ReadingRecommendations';
@@ -24,10 +24,10 @@ function LibraryShelf({ id, title, stories, onRemove, removing, showContinue = f
       <h2 id={id} className="mb-3 text-xl font-bold">{title}</h2>
       <ul className="grid gap-3 md:grid-cols-2">
         {stories.map((story) => (
-          <li key={story.id} className="rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)]">
+          <li key={story.id} className="flex flex-col border border-[var(--mv-border)] bg-[var(--mv-surface)]">
             <Link to={`/story/${story.id}`}
-              className="flex items-center gap-3 rounded-t-xl p-3 hover:bg-[var(--mv-surface-subtle)] sm:gap-4">
-              <StoryCover story={story} className="w-10 shrink-0 rounded-md" />
+              className="flex flex-1 items-center gap-3 p-4 hover:bg-[var(--mv-surface-subtle)] sm:gap-4">
+              <StoryCover story={story} className="w-12 shrink-0" />
               <div className="min-w-0 flex-1">
                 <h3 className="break-words text-sm font-semibold sm:text-base">{story.title}</h3>
                 <p className="mt-0.5 text-xs text-[var(--mv-text-secondary)]">{FORMAT_LABELS[story.format]}</p>
@@ -37,7 +37,7 @@ function LibraryShelf({ id, title, stories, onRemove, removing, showContinue = f
               </div>
               <ArrowRight className="h-4 w-4 shrink-0 text-[var(--mv-accent-text)]" aria-hidden="true" />
             </Link>
-            <div className="flex flex-wrap items-center gap-1 border-t border-[var(--mv-border)] px-2 py-1">
+            <div className="flex flex-wrap items-center gap-1 border-t border-[var(--mv-border)] p-2">
               {showContinue && (
                 <Button as={Link} to={`/story/${story.id}#reading-sources`} size="sm" variant="outline"
                   aria-label={`Continue reading ${story.title}`}>
@@ -56,14 +56,11 @@ function LibraryShelf({ id, title, stories, onRemove, removing, showContinue = f
   );
 }
 
-function LibraryStat({ icon: Icon, label, value }) {
+function LibraryStat({ label, value }) {
   return (
-    <div className="rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
-      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--mv-accent-soft)] text-[var(--mv-accent-text)]">
-        <Icon className="h-4 w-4" aria-hidden="true" />
-      </div>
-      <p className="mt-4 font-[family-name:var(--font-heading)] text-2xl font-extrabold text-[var(--mv-text-primary)]">{value}</p>
-      <p className="mt-0.5 text-xs font-medium text-[var(--mv-text-secondary)]">{label}</p>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 bg-[var(--mv-surface)] px-3 py-3 sm:px-4">
+      <span className="text-xl font-bold text-[var(--mv-accent-text)]" aria-hidden="true">{value}</span>
+      <span className="text-xs font-semibold text-[var(--mv-text-secondary)]"><span className="sr-only">{value} </span>{label}</span>
     </div>
   );
 }
@@ -139,11 +136,11 @@ function SignedInLibrary({ user, signOut }) {
         <StoryGrid loading skeletonCount={6} />
       ) : stories.length ? (
         <div className="space-y-6">
-          <section aria-label="Library totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <LibraryStat icon={Library} label="Stories saved" value={stories.length} />
-            <LibraryStat icon={BookOpen} label="In progress" value={readingStories.length} />
-            <LibraryStat icon={Bookmark} label="Read later" value={savedStories.length} />
-            <LibraryStat icon={CheckCircle2} label="Completed" value={completedStories.length} />
+          <section aria-label="Library totals" className="grid grid-cols-2 gap-px border border-[var(--mv-border)] bg-[var(--mv-border)] lg:grid-cols-4">
+            <LibraryStat label="Stories saved" value={stories.length} />
+            <LibraryStat label="In progress" value={readingStories.length} />
+            <LibraryStat label="Read later" value={savedStories.length} />
+            <LibraryStat label="Completed" value={completedStories.length} />
           </section>
           <LibraryShelf id="reading" title="In progress" stories={readingStories} onRemove={removeStory} removing={removing} showContinue />
           <LibraryShelf id="read-later" title="Saved for later" stories={savedStories} onRemove={removeStory} removing={removing} />
