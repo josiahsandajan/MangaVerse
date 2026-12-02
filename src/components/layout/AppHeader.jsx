@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { Container } from '../ui/Container';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -7,6 +7,8 @@ import { HeaderSearch } from './HeaderSearch';
 import { UserMenu } from './UserMenu';
 
 export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
+  const { pathname } = useLocation();
+
   return (
     <header
       role="banner"
@@ -41,7 +43,7 @@ export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
 
         {/* Header actions */}
         <div className="flex items-center gap-1">
-          <HeaderSearch />
+          <HeaderSearch key={pathname} />
           <div className="hidden lg:block">
             <ThemeToggle />
           </div>

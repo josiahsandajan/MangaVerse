@@ -51,7 +51,7 @@ export function HeaderSearch() {
           enterKeyHint="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Title, author, genre"
+          placeholder="Search catalog"
           aria-label="Search catalog"
           className="h-10 min-w-0 flex-1 border border-[var(--mv-border-strong)] bg-[var(--mv-surface-subtle)] px-2 text-sm text-[var(--mv-text-primary)] placeholder:text-[var(--mv-text-muted)] outline-none focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)] lg:w-40"
         />
