@@ -3,10 +3,10 @@ import { Link, NavLink } from 'react-router-dom';
 import {
   BookOpen,
   Compass,
-  X,
 } from '../ui/AsciiIcons';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useAuth } from '../../context/AuthContext';
+import { Button } from '../ui/Button';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 const NAV_ITEMS = [
@@ -72,14 +72,14 @@ export function MobileNav({ isOpen, onClose }) {
               MangaVerse
             </span>
           </div>
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="outline"
             onClick={onClose}
-            aria-label="Close navigation"
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--mv-text-secondary)] transition-colors duration-150 hover:bg-[var(--mv-surface-subtle)] hover:text-[var(--mv-text-primary)]"
+            className="mv-toolbar-action"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+            Close menu
+          </Button>
         </div>
 
         {/* Nav links */}
@@ -109,7 +109,7 @@ export function MobileNav({ isOpen, onClose }) {
 
         {/* Drawer footer */}
         <div className="shrink-0 border-t border-[var(--mv-border)] px-4 py-4 space-y-3">
-          <ThemeToggle showLabel className="w-full justify-between" />
+          <ThemeToggle className="w-full" />
           {!loading && !user && (
             <Link to="/login" onClick={onClose}
               className="flex h-10 w-full items-center justify-center rounded-xl border border-[var(--mv-border-strong)] text-sm font-medium text-[var(--mv-text-primary)] transition-colors duration-150 hover:bg-[var(--mv-surface-subtle)]">

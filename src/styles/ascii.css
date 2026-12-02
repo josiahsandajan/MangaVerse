@@ -38,6 +38,12 @@
   font-family: var(--mv-font-mono);
 }
 
+.mv-toolbar-action {
+  min-height: 2.5rem;
+  padding-inline: 0.5rem;
+  white-space: nowrap;
+}
+
 .mv-tag::before { content: "[" / ""; }
 .mv-tag::after { content: "]" / ""; }
 

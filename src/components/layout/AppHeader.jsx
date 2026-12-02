@@ -1,5 +1,5 @@
-import { Menu } from '../ui/AsciiIcons';
 import { Link } from 'react-router-dom';
+import { Button } from '../ui/Button';
 import { Container } from '../ui/Container';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { DesktopNav } from './DesktopNav';
@@ -27,7 +27,7 @@ export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
           aria-label="MangaVerse — go to homepage"
           className="flex shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[var(--mv-accent-ring)] sm:mr-2 sm:gap-2.5"
         >
-          <span aria-hidden="true" className="mv-brand-mark">[MV]</span>
+          <span aria-hidden="true" className="hidden sm:inline-flex"><span className="mv-brand-mark">[MV]</span></span>
           <span className="mv-wordmark">
             MangaVerse
           </span>
@@ -47,17 +47,16 @@ export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
           </div>
           <UserMenu />
 
-          {/* Hamburger (< lg) */}
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="outline"
             onClick={onToggleMobileNav}
-            aria-label={isMobileNavOpen ? 'Close navigation' : 'Open navigation'}
             aria-expanded={isMobileNavOpen}
-            aria-controls="mobile-nav"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--mv-text-secondary)] transition-colors duration-150 hover:bg-[var(--mv-surface-subtle)] hover:text-[var(--mv-text-primary)] lg:hidden"
+            aria-controls={isMobileNavOpen ? 'mobile-nav' : undefined}
+            className="mv-toolbar-action lg:hidden"
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
+            Menu
+          </Button>
         </div>
       </Container>
     </header>

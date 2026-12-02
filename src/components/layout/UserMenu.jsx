@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, BookMarked, BookPlus, ChevronDown, LogOut, Shield, UserRound } from '../ui/AsciiIcons';
+import { Bell, BookMarked, BookPlus, LogOut, Shield, UserRound } from '../ui/AsciiIcons';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useUnreadNotifications } from '../../hooks/useUnreadNotifications';
 import { AdminBadge } from '../ui/AdminBadge';
+import { Button } from '../ui/Button';
 
 export function UserMenu() {
   const { user, loading, signOut } = useAuth();
@@ -35,18 +36,13 @@ export function UserMenu() {
     };
   }, [open]);
 
-  if (loading) return <span className="inline-block h-10 w-10" aria-hidden="true" />;
+  if (loading) return <span className="inline-block h-10 w-16" aria-hidden="true" />;
 
   if (!user) {
     return (
-      <Link
-        to="/login"
-        aria-label="Sign in"
-        className="inline-flex h-10 w-10 items-center justify-center gap-2 rounded-xl border border-[var(--mv-border-strong)] bg-[var(--mv-surface)] text-sm font-semibold text-[var(--mv-text-primary)] transition-colors duration-150 hover:bg-[var(--mv-surface-subtle)] sm:w-auto sm:px-3"
-      >
-        <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="hidden sm:inline">Sign in</span>
-      </Link>
+      <Button as={Link} to="/login" size="sm" variant="outline" className="mv-toolbar-action">
+        Sign in
+      </Button>
     );
   }
 
@@ -68,28 +64,25 @@ export function UserMenu() {
 
   return (
     <div ref={menuRef} className="relative">
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
-        aria-label={`Account menu for ${user.username}${unreadCount > 0 ? `, ${unreadLabel}` : ''}`}
+        size="sm"
+        variant="outline"
+        aria-label={`Account for ${user.username}${unreadCount > 0 ? `, ${unreadLabel}` : ''}`}
         aria-expanded={open}
-        aria-controls="account-menu"
+        aria-controls={open ? 'account-menu' : undefined}
         onClick={() => {
           setError(null);
           setOpen((current) => !current);
         }}
-        className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] py-1 pl-1 pr-2 text-sm font-semibold text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)] sm:gap-2.5 sm:pr-3"
+        className="mv-toolbar-action relative"
       >
-        <span aria-hidden="true" className="relative flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mv-accent-soft)] font-[family-name:var(--font-heading)] text-sm font-bold text-[var(--mv-accent-text)]">
-          {initials}
-          {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-[var(--mv-surface)] bg-[var(--mv-accent)]" />}
-        </span>
-        <span className="hidden max-w-28 truncate sm:inline">{user.username}</span>
-        <ChevronDown className={`hidden h-3.5 w-3.5 text-[var(--mv-text-muted)] transition-transform sm:block ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-      </button>
+        Account
+        {unreadCount > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-1.5 bg-[var(--mv-accent)]" />}
+      </Button>
 
       {open && (
-        <section id="account-menu" aria-label="Account options" className="absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-2 shadow-[var(--mv-shadow-md)]">
+        <section id="account-menu" aria-label="Account options" className="fixed inset-x-4 top-16 z-50 mt-2 border border-[var(--mv-border-strong)] bg-[var(--mv-surface)] p-2 shadow-[var(--mv-shadow-md)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-64">
           <div className="flex items-center gap-3 rounded-xl bg-[var(--mv-surface-subtle)] p-3">
             <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mv-accent)] font-[family-name:var(--font-heading)] text-base font-bold text-[var(--mv-on-accent)]">
               {initials}

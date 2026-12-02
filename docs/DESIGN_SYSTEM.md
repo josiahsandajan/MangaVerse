@@ -75,7 +75,7 @@ import {
 } from './components/ui';
 ```
 
-Use the text glyphs in `src/components/ui/AsciiIcons.jsx` for interface icons. Pair a glyph with visible text or an accessible label on its control. Leave story artwork and reader-written text in their original form.
+Use visible text for every action button. Text glyphs from `src/components/ui/AsciiIcons.jsx` can accompany the action label. Leave story artwork and reader-written text in their original form.
 
 ## 5. Performance & Accessibility
 

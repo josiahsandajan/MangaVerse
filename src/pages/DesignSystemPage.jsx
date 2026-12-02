@@ -4,7 +4,6 @@ import {
   BookOpen,
   Check,
   Compass,
-  Eye,
   Layers,
   Palette,
   Search,
@@ -136,7 +135,7 @@ export default function DesignSystemPage() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <ThemeToggle showLabel />
+            <ThemeToggle />
           </div>
         </Container>
       </header>
@@ -346,12 +345,7 @@ export default function DesignSystemPage() {
                     <Button size="lg" rightIcon={Check}>
                       Large
                     </Button>
-                    <Button
-                      variant="outline"
-                      iconOnly
-                      aria-label="Preview item"
-                      leftIcon={Eye}
-                    />
+                    <Button variant="outline">Preview item</Button>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5 pt-1">
                     <Button loading={isLoadingDemo} onClick={triggerLoadingDemo}>
