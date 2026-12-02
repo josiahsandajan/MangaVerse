@@ -28,7 +28,7 @@ function StoryForm({ story }) {
   async function save(event) {
     event.preventDefault();
     if (pending) return;
-    const { genres, chapters, freeSource, ...fields } = Object.fromEntries(new FormData(event.currentTarget));
+    const { genres, alternateTitles, chapters, freeSource, ...fields } = Object.fromEntries(new FormData(event.currentTarget));
     setError(null);
     setPending(true);
     try {
@@ -36,6 +36,7 @@ function StoryForm({ story }) {
         ...fields,
         chapters: chapters === '' ? null : Number(chapters),
         genres: genres === initialGenres ? story.genres : genres.split(',').map((genre) => genre.trim()).filter(Boolean),
+        alternateTitles: alternateTitles.split(/\r?\n/).map((title) => title.trim()).filter(Boolean),
       };
       if (story) {
         await apiRequest(`/admin/stories/${encodeURIComponent(story.id)}`, { method: 'PUT', body });
@@ -67,6 +68,9 @@ function StoryForm({ story }) {
           <Input label="Chapter count (optional)" name="chapters" type="number" min={0} max={4294967295} step={1}
             defaultValue={story?.chapters ?? ''} />
         </div>
+        <Textarea label="Alternate titles (optional)" name="alternateTitles" rows={2} maxLength={1818}
+          defaultValue={story?.alternateTitles?.join('\n') ?? ''}
+          helperText="Enter up to 10 names readers might search for, one per line." />
         <Textarea label="Synopsis (optional)" name="description" rows={4} maxLength={3000}
           defaultValue={story?.description ?? ''} />
         <Input label="Cover image URL (optional)" name="coverUrl" type="url" maxLength={1024}

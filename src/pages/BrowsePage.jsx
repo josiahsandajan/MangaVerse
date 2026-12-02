@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search } from '../components/ui/AsciiIcons';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { StoryCard } from '../components/story/StoryCard';
 import { StoryGrid } from '../components/story/StoryGrid';
 import { Container } from '../components/ui/Container';
@@ -8,10 +8,9 @@ import { Button } from '../components/ui/Button';
 import { Checkbox } from '../components/ui/Checkbox';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
-import { PageHeading } from '../components/ui/PageHeading';
 import { RequestError } from '../components/ui/RequestError';
 import { Select } from '../components/ui/Select';
-import { getOngoingStories, getReadableStories, getTrendingStories } from '../data/catalog';
+import { getOngoingStories, getReadableStories, getTrendingStories, matchesCatalogSearch } from '../data/catalog';
 import { FORMAT_LABELS } from '../data/mockStories';
 import { useApiData } from '../hooks/useApiData';
 
@@ -19,8 +18,11 @@ const COLLECTIONS = new Map([
   ['trending', { title: 'Trending stories', select: getTrendingStories }],
   ['readable', { title: 'Free reading links', select: getReadableStories }],
   ['ongoing', { title: 'Ongoing stories', select: getOngoingStories }],
-  ['newest', { title: 'Ongoing stories', select: getOngoingStories }],
 ]);
+const COLLECTION_OPTIONS = [
+  { value: '', label: 'All stories' },
+  ...Array.from(COLLECTIONS, ([value, { title }]) => ({ value, label: title })),
+];
 const FORMAT_OPTIONS = Object.entries(FORMAT_LABELS).map(([value, label]) => ({ value, label }));
 const PAGE_SIZE = 12;
 const titleCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -40,21 +42,25 @@ const ORDER_OPTIONS = [
 ];
 
 export default function BrowsePage() {
+  const { search } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const { data, error, loading, retry } = useApiData('/stories');
   const catalog = data?.stories ?? [];
-  const collection = COLLECTIONS.get(searchParams.get('sort'));
+  const sort = searchParams.get('sort');
+  const collectionKey = sort === 'newest' ? 'ongoing' : sort;
+  const collection = COLLECTIONS.get(collectionKey);
   const query = searchParams.get('q')?.trim() ?? '';
   const searchInput = useRef(null);
   const resultsHeading = useRef(null);
   const paging = useRef(false);
-  const searchText = query.toLowerCase();
   const genres = [...new Set(catalog.flatMap((story) => story.genres))].sort((a, b) => a.localeCompare(b));
   const requestedFormat = searchParams.get('format');
   const format = Object.hasOwn(FORMAT_LABELS, requestedFormat) ? requestedFormat : '';
   const requestedGenre = searchParams.get('genre')?.toLowerCase();
   const genre = genres.find((value) => value.toLowerCase() === requestedGenre) ?? '';
   const freeReadingOnly = searchParams.get('free') === '1';
+  const freeReadingCollection = collectionKey === 'readable';
   const requestedOrder = searchParams.get('order');
   const order = ORDERS.get(requestedOrder);
   const selectedStories = collection ? collection.select(catalog) : catalog;
@@ -62,9 +68,7 @@ export default function BrowsePage() {
   const stories = availableStories.filter((story) =>
     (!format || story.format === format)
     && (!genre || story.genres.includes(genre))
-    && (!searchText || [story.title, story.author, ...story.genres].some(
-      (value) => value.toLowerCase().includes(searchText)
-    ))
+    && matchesCatalogSearch(story, query)
   );
   if (order) stories.sort(order.compare);
   const pageCount = Math.max(1, Math.ceil(stories.length / PAGE_SIZE));
@@ -74,6 +78,12 @@ export default function BrowsePage() {
   const pageStories = stories.slice(firstResult, firstResult + PAGE_SIZE);
   const resultRange = pageCount > 1 ? `${firstResult + 1}–${firstResult + pageStories.length} of ` : '';
   const storyCount = `${resultRange}${stories.length} ${stories.length === 1 ? 'story' : 'stories'}`;
+  const activeFilters = [
+    { label: collection?.title, updates: freeReadingCollection ? { sort: '', free: '' } : { sort: '' } },
+    { label: FORMAT_LABELS[format], updates: { format: '' } },
+    { label: genre, updates: { genre: '' } },
+    { label: freeReadingOnly && !freeReadingCollection ? 'Free reading links' : '', updates: { free: '' } },
+  ].filter(({ label }) => label);
 
   useEffect(() => {
     if (searchInput.current) searchInput.current.value = query;
@@ -104,61 +114,56 @@ export default function BrowsePage() {
     setSearchParams(next);
   }
 
+  function removeFilters(updates) {
+    resultsHeading.current?.focus({ preventScroll: true });
+    updateBrowseParams(updates);
+  }
+
   return (
-    <Container className="py-8 sm:py-12">
-      <PageHeading title="Browse stories" description="Search by title, author, or genre. Use the filters to narrow your results." />
+    <Container className="py-5 sm:py-10">
+      <h1 className="mb-4 text-2xl font-extrabold sm:mb-6 sm:text-4xl">Browse stories</h1>
 
       <section aria-labelledby="browse-results">
-        <nav aria-label="Catalog collections" className="mb-3 flex flex-wrap gap-2">
-          {[['', 'All stories'], ['readable', 'Free reading links'], ['ongoing', 'Ongoing']].map(([value, label]) => {
-            const active = (searchParams.get('sort') ?? '') === value;
-            const next = new URLSearchParams(searchParams);
-            next.delete('page');
-            if (value) next.set('sort', value);
-            else next.delete('sort');
-            return (
-              <Button key={label} as={Link} to={next.size ? `/browse?${next}` : '/browse'}
-                variant={active ? 'primary' : 'outline'} aria-current={active ? 'page' : undefined}>
-                {label}
-              </Button>
-            );
-          })}
-        </nav>
-        <div className="mb-7 space-y-4 border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
-          <form role="search" aria-label="Browse stories" className="flex flex-col gap-3 sm:flex-row sm:items-end"
+        <div className="mb-4 space-y-3 sm:mb-6">
+          <form role="search" aria-label="Browse stories" className="flex max-w-3xl items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               const input = searchInput.current;
               const value = input?.value.trim() ?? '';
               if (input) input.value = value;
               updateBrowseParams({ q: value });
+              setFiltersOpen(false);
             }}>
             <Input ref={searchInput} name="q" type="search" label="Search stories" className="min-w-0 flex-1"
-              placeholder="Title, author, or genre" leftIcon={Search} defaultValue={query} />
-            <Button type="submit" size="lg" leftIcon={Search}>Search</Button>
+              placeholder="Title, author, or genre" defaultValue={query} />
+            <Button type="submit" size="lg" className="shrink-0">Search</Button>
           </form>
           {data && (
-            <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
-              <Select label="Format" value={format}
-                options={[{ value: '', label: 'All formats' }, ...FORMAT_OPTIONS]}
-                onChange={(event) => updateBrowseParams({ format: event.target.value })} />
-              <Select label="Genre" value={genre}
-                options={[{ value: '', label: 'All genres' }, ...genres.map((value) => ({ value, label: value }))]}
-                onChange={(event) => updateBrowseParams({ genre: event.target.value })} />
-              <Select label="Sort by" value={order ? requestedOrder : ''} options={ORDER_OPTIONS}
-                onChange={(event) => updateBrowseParams({ order: event.target.value })} />
-              <Button variant="outline" size="lg" disabled={!format && !genre && !freeReadingOnly}
-                onClick={() => updateBrowseParams({ format: '', genre: '', free: '' })}>
-                Clear filters
+            <>
+              <Button variant="outline" className="lg:hidden" aria-expanded={filtersOpen} aria-controls="browse-filters"
+                onClick={() => setFiltersOpen((open) => !open)}>
+                {filtersOpen ? 'Hide filters' : 'Filters'}{activeFilters.length > 0 && ` (${activeFilters.length})`}
               </Button>
-              {searchParams.get('sort') !== 'readable' && (
-                <Checkbox className="sm:col-span-full" name="free" label="Free reading links only" checked={freeReadingOnly}
-                  onChange={(event) => updateBrowseParams({ free: event.target.checked ? '1' : '' })} />
-              )}
-            </div>
+              <div id="browse-filters" className={`${filtersOpen ? 'grid' : 'hidden'} items-end gap-3 border border-[var(--mv-border)] bg-[var(--mv-surface)] p-3 sm:grid-cols-2 lg:grid lg:grid-cols-4`}>
+                <Select label="Collection" value={collection ? collectionKey : ''} options={COLLECTION_OPTIONS}
+                  onChange={(event) => updateBrowseParams({ sort: event.target.value })} />
+                <Select label="Format" value={format}
+                  options={[{ value: '', label: 'All formats' }, ...FORMAT_OPTIONS]}
+                  onChange={(event) => updateBrowseParams({ format: event.target.value })} />
+                <Select label="Genre" value={genre}
+                  options={[{ value: '', label: 'All genres' }, ...genres.map((value) => ({ value, label: value }))]}
+                  onChange={(event) => updateBrowseParams({ genre: event.target.value })} />
+                <Select label="Sort by" value={order ? requestedOrder : ''} options={ORDER_OPTIONS}
+                  onChange={(event) => updateBrowseParams({ order: event.target.value })} />
+                {!freeReadingCollection && (
+                  <Checkbox className="sm:col-span-full" name="free" label="Free reading links only" checked={freeReadingOnly}
+                    onChange={(event) => updateBrowseParams({ free: event.target.checked ? '1' : '' })} />
+                )}
+              </div>
+            </>
           )}
         </div>
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
           <div className="min-w-0">
             <h2 id="browse-results" ref={resultsHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-bold text-[var(--mv-text-primary)]">
               {query ? 'Search results' : collection?.title ?? 'All stories'}
@@ -167,19 +172,31 @@ export default function BrowsePage() {
               {loading ? 'Loading catalog…' : !error && <>{storyCount}{query && <> for “{query}”</>}</>}
             </p>
           </div>
-          {(query || collection) && (
-            <Link to="/browse" className="rounded-sm text-sm font-medium text-[var(--mv-accent-text)] underline underline-offset-4">
-              View all stories
-            </Link>
+          {query && (
+            <Button variant="ghost" size="sm" onClick={() => removeFilters({ q: '' })}>Clear search</Button>
           )}
         </div>
+        {activeFilters.length > 0 && (
+          <ul aria-label="Applied filters" className="mb-4 flex flex-wrap items-center gap-2">
+            {activeFilters.map(({ label, updates }) => (
+              <li key={Object.keys(updates)[0]}>
+                <Button variant="outline" size="sm" aria-label={`Remove ${label} filter`} onClick={() => removeFilters(updates)}>
+                  <span aria-hidden="true">[x]</span> {label}
+                </Button>
+              </li>
+            ))}
+            {activeFilters.length > 1 && (
+              <li><Button variant="ghost" size="sm" onClick={() => removeFilters({ sort: '', format: '', genre: '', free: '' })}>Clear filters</Button></li>
+            )}
+          </ul>
+        )}
 
         {error ? <RequestError error={error} retry={retry} /> : loading ? (
           <StoryGrid loading skeletonCount={6} />
         ) : stories.length > 0 ? (
           <StoryGrid>
             {pageStories.map((story) => (
-              <StoryCard key={story.id} story={story} />
+              <StoryCard key={story.id} story={story} browseSearch={search} />
             ))}
           </StoryGrid>
         ) : (

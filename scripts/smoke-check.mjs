@@ -5,6 +5,7 @@ import { createApp } from '../server/app.js';
 import { grantAdmin } from '../server/adminAccounts.js';
 import { createDatabase } from '../server/db.js';
 import { getLinkedChapters, STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
+import { matchesCatalogSearch } from '../src/data/catalog.js';
 
 const tables = [
   'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
@@ -76,14 +77,25 @@ async function runChecks(base, connection) {
   assert.equal((await request('/auth/session', 200)).user.role, 'admin');
   const story = { title: 'Smoke Test Story', author: 'Smoke Author', format: 'manga', status: 'ongoing', genres: ['Fantasy'], chapters: 10 };
   const coverUrl = 'https://example.invalid/cover.webp';
-  const { id } = await request('/admin/stories', 201, { method: 'POST', body: { ...story, coverUrl } });
+  const alternateTitles = ["The Reader's Test", 'Épreuve'];
+  const { id } = await request('/admin/stories', 201, { method: 'POST', body: { ...story, coverUrl, alternateTitles } });
   const storyPath = `/stories/${id}`;
   const adminStoryPath = `/admin/stories/${id}`;
   assert.equal((await request(storyPath, 200)).story.coverUrl, coverUrl);
-  assert.equal((await request('/stories', 200)).stories.find((entry) => entry.id === id).coverUrl, coverUrl);
+  const catalogStory = (await request('/stories', 200)).stories.find((entry) => entry.id === id);
+  assert.equal(catalogStory.coverUrl, coverUrl);
+  assert.deepEqual(catalogStory.alternateTitles, alternateTitles);
+  for (const query of ['Reader’s Test', 'epreuve', story.title, story.author, 'Fantasy']) {
+    assert.ok(matchesCatalogSearch(catalogStory, query), `Catalog search should match ${query}.`);
+  }
   await request(adminStoryPath, 400, { method: 'PUT', body: { ...story, coverUrl: 'http://example.invalid/cover.png' } });
   await request(adminStoryPath, 204, { method: 'PUT', body: story });
-  assert.equal((await request(storyPath, 200)).story.coverUrl, coverUrl, 'An update without a cover must preserve the existing URL.');
+  const preservedStory = (await request(storyPath, 200)).story;
+  assert.equal(preservedStory.coverUrl, coverUrl, 'An update without a cover must preserve the existing URL.');
+  assert.deepEqual(preservedStory.alternateTitles, alternateTitles, 'An update without aliases must preserve the existing names.');
+  await request(adminStoryPath, 400, { method: 'PUT', body: { ...story, alternateTitles: [null] } });
+  await request(adminStoryPath, 204, { method: 'PUT', body: { ...story, alternateTitles: [] } });
+  assert.ok(!matchesCatalogSearch((await request(storyPath, 200)).story, 'Reader’s Test'));
   const newCoverUrl = 'https://example.invalid/new-cover.jpg';
   await request(adminStoryPath, 204, { method: 'PUT', body: { ...story, coverUrl: newCoverUrl } });
   assert.equal((await request(storyPath, 200)).story.coverUrl, newCoverUrl);

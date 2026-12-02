@@ -37,7 +37,7 @@ function readStoryDetails(fields) {
   const title = text(fields.title);
   const author = text(fields.author);
   const description = text(fields.description);
-  const { format, status, chapters = null, genres = [] } = fields;
+  const { format, status, chapters = null, genres = [], alternateTitles } = fields;
   let coverUrl;
 
   if (fields.coverUrl !== undefined) {
@@ -63,8 +63,13 @@ function readStoryDetails(fields) {
   if (!Array.isArray(genres) || genres.length > 10 || genres.some((genre) => !text(genre) || text(genre).length > 40)) {
     return { error: 'Enter up to 10 genres with 40 characters or fewer per genre.' };
   }
+  if (alternateTitles !== undefined && (!Array.isArray(alternateTitles) || alternateTitles.length > 10 ||
+    alternateTitles.some((value) => !text(value) || text(value).length > 180))) {
+    return { error: 'Enter up to 10 alternate titles with 180 characters or fewer per title.' };
+  }
   return {
     title, author, format, status, chapters, coverUrl,
+    alternateTitles: alternateTitles === undefined ? null : JSON.stringify([...new Set(alternateTitles.map(text))]),
     description: description || null,
     genres: JSON.stringify([...new Set(genres.map(text))]),
   };
@@ -73,7 +78,7 @@ function readStoryDetails(fields) {
 export function createStory(database, validStoryId) {
   return async (request, response) => {
     const fields = request.body ?? {};
-    const { title, author, format, status, description, genres, chapters, coverUrl, error } = readStoryDetails(fields);
+    const { title, author, format, status, description, genres, chapters, coverUrl, alternateTitles, error } = readStoryDetails(fields);
     if (error) return response.status(400).json({ error });
 
     const id = text(fields.slug) || titleSlug(title);
@@ -88,9 +93,9 @@ export function createStory(database, validStoryId) {
     try {
       await withTransaction(database, async (connection) => {
         await connection.execute(
-          `INSERT INTO stories (id, title, author, format, status, description, cover_gradient, cover_url, genres, chapters, display_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [id, title, author, format, status, description, DEFAULT_COVER, coverUrl ?? null, genres, chapters, MANUAL_STORY_ORDER]
+          `INSERT INTO stories (id, title, author, format, status, description, cover_gradient, cover_url, genres, chapters, display_order, alternate_titles)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [id, title, author, format, status, description, DEFAULT_COVER, coverUrl ?? null, genres, chapters, MANUAL_STORY_ORDER, alternateTitles]
         );
         if (source) {
           await connection.execute('INSERT INTO reading_sources (story_id, provider, url) VALUES (?, ?, ?)',
@@ -114,7 +119,7 @@ export function updateStory(database, validStoryId) {
     if (!validStoryId(id)) return response.status(404).json({ error: 'Story not found.' });
 
     const fields = request.body ?? {};
-    const { title, author, format, status, description, genres, chapters, coverUrl, error } = readStoryDetails(fields);
+    const { title, author, format, status, description, genres, chapters, coverUrl, alternateTitles, error } = readStoryDetails(fields);
     if (error) return response.status(400).json({ error });
     const { editionGroup } = fields;
     if (!validEditionGroup(editionGroup, validStoryId)) return response.status(400).json({ error: INVALID_EDITION_GROUP });
@@ -122,9 +127,9 @@ export function updateStory(database, validStoryId) {
     const found = await withTransaction(database, async (connection) => {
       const [result] = await connection.execute(
         `UPDATE stories SET title = ?, author = ?, format = ?, status = ?, description = ?, genres = ?, chapters = ?,
-          cover_url = IF(?, ?, cover_url)
+          cover_url = IF(?, ?, cover_url), alternate_titles = COALESCE(?, alternate_titles)
          WHERE id = ?`,
-        [title, author, format, status, description, genres, chapters, coverUrl !== undefined, coverUrl ?? null, id]
+        [title, author, format, status, description, genres, chapters, coverUrl !== undefined, coverUrl ?? null, alternateTitles, id]
       );
       if (!result.affectedRows) {
         const [[story]] = await connection.execute('SELECT id FROM stories WHERE id = ? FOR UPDATE', [id]);

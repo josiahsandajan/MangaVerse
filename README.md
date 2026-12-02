@@ -8,7 +8,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 
 ## What you can do
 
-- Browse, search, and filter a MySQL-backed catalog by format, genre, and free reading link availability. Sort results by title or chapter count and browse them 12 at a time.
+- Browse a MySQL-backed catalog and search by title, alternate title, author, or genre. Filter by format, genre, and free reading link availability, and sort by title or chapter count. **Back to Browse** on a story returns to the search, filters, and page you opened it from.
 - Open **Other editions** on a grouped story to find related adaptations. Each edition has its own reading links and progress.
 - Register, sign in, and open story details and external reading links.
 - Open **My profile** from the account menu to edit your public bio. Open other readers' profiles from comments and reviews. An **Admin** badge identifies administrators on their profiles and posts.
@@ -26,7 +26,7 @@ The starter catalog includes 16 fictional examples and four titles with external
 
 Open **Free reading links** on Home or Browse to find the linked titles. **Mother of Learning** is available in full on Royal Road. **One Piece** links to MANGA Plus. **Tower of God** and **Omniscient Reader** link to WEBTOON, with direct links for Episodes 1 and 2. Providers set free chapter availability. Run `npm run db:setup` to add new starter titles to an existing database.
 
-Admins can set **Cover image URL** under **Add a story** or **Edit story** using a direct HTTPS image link. Leave it blank to use the title's default cover. Run `npm run db:setup` on existing databases before starting this version to add the optional cover URL field.
+Admins can set **Cover image URL** under **Add a story** or **Edit story** using a direct HTTPS image link. Leave it blank to use the title's default cover. Add localized names or alternate spellings under **Alternate titles**, one per line. Run `npm run db:setup` on existing databases before starting this version to add the optional catalog fields.
 
 ## Run locally
 

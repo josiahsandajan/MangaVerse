@@ -46,6 +46,7 @@ const linkedStories = [
   {
     id: 'omniscient-reader',
     title: 'Omniscient Reader',
+    alternateTitles: ["Omniscient Reader's Viewpoint"],
     author: 'singNsong, UMI, and Sleepy-C',
     format: 'manhwa',
     status: 'ongoing',
@@ -63,10 +64,11 @@ try {
   for (const statement of schema.split(';').map((sql) => sql.trim()).filter(Boolean)) {
     await database.query(statement);
   }
-  const [coverColumns] = await database.query("SHOW COLUMNS FROM stories WHERE Field = 'cover_url'");
-  if (coverColumns.length === 0) {
+  const [columns] = await database.query("SHOW COLUMNS FROM stories WHERE Field IN ('cover_url', 'alternate_titles')");
+  for (const [name, type] of [['cover_url', 'VARCHAR(1024)'], ['alternate_titles', 'JSON']]) {
+    if (columns.some(({ Field }) => Field === name)) continue;
     try {
-      await database.query('ALTER TABLE stories ADD COLUMN cover_url VARCHAR(1024)');
+      await database.query(`ALTER TABLE stories ADD COLUMN ${name} ${type}`);
     } catch (error) {
       if (error.code !== 'ER_DUP_FIELDNAME') throw error;
     }
@@ -96,6 +98,11 @@ try {
           [story.id, provider, url]
         );
       }
+    }
+    for (const { id, alternateTitles } of linkedStories) {
+      if (!alternateTitles) continue;
+      await connection.execute('UPDATE stories SET alternate_titles = ? WHERE id = ? AND alternate_titles IS NULL',
+        [JSON.stringify(alternateTitles), id]);
     }
   });
   console.log('MangaVerse schema and starter catalog are ready.');

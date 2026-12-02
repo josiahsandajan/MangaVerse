@@ -106,7 +106,7 @@ function StoryReadingAndProgress({ story }) {
 
 export default function StoryPage() {
   const { id } = useParams();
-  const { hash, key: locationKey } = useLocation();
+  const { hash, key: locationKey, state } = useLocation();
   const { user } = useAuth();
   const { data, loading, error, retry } = useApiData(`/stories/${encodeURIComponent(id)}`);
   const story = data?.story;
@@ -127,9 +127,11 @@ export default function StoryPage() {
   if (error?.status === 404) return <NotFoundPage />;
 
   const credit = CREATOR_CREDITS.get(story?.id);
+  const browseSearch = typeof state?.browseSearch === 'string' && state.browseSearch.startsWith('?') ? state.browseSearch : '';
   return (
     <Container className="py-8 sm:py-12">
-      <Link to="/browse" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--mv-accent-text)]">
+      <Link to={{ pathname: '/browse', search: browseSearch }}
+        className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-[var(--mv-accent-text)]">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Browse
       </Link>
       {loading && <p role="status" className="mt-5">Loading story…</p>}
@@ -169,7 +171,7 @@ export default function StoryPage() {
           </div>
           <nav aria-label="Story sections" className="flex flex-wrap gap-2">
             {STORY_SECTIONS.map(([sectionId, label]) => (
-              <Button key={sectionId} as={Link} to={{ hash: `#${sectionId}` }} size="sm"
+              <Button key={sectionId} as={Link} to={{ hash: `#${sectionId}` }} state={state} size="sm"
                 variant={hash === `#${sectionId}` ? 'secondary' : 'outline'}
                 aria-current={hash === `#${sectionId}` ? 'location' : undefined}>
                 {label}
@@ -186,7 +188,7 @@ export default function StoryPage() {
                   <ul className="mt-2 divide-y divide-[var(--mv-border)]">
                     {story.editions.map(({ id, title, format }) => (
                       <li key={id}>
-                        <Link to={`/story/${encodeURIComponent(id)}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold text-[var(--mv-accent-text)] hover:bg-[var(--mv-surface-subtle)]">
+                        <Link to={`/story/${encodeURIComponent(id)}`} state={state} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold text-[var(--mv-accent-text)] hover:bg-[var(--mv-surface-subtle)]">
                           <span className="min-w-0 wrap-anywhere">{title}</span>
                           <Badge>{FORMAT_LABELS[format]}</Badge>
                         </Link>

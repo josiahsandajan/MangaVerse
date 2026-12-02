@@ -4,13 +4,13 @@ import { StoryCover } from './StoryCover';
 
 const STATUS_LABELS = { completed: 'Completed', hiatus: 'On hiatus' };
 
-export function StoryCard({ story, detail }) {
+export function StoryCard({ story, detail, browseSearch }) {
   const formatLabel = FORMAT_LABELS[story.format] ?? story.format;
   const statusLabel = STATUS_LABELS[story.status];
 
   return (
     <article className="catalog-card">
-      <Link to={`/story/${story.id}`} className="catalog-card-link">
+      <Link to={`/story/${story.id}`} state={browseSearch === undefined ? undefined : { browseSearch }} className="catalog-card-link">
         <StoryCover story={story} className="catalog-card-cover" />
         <div className="catalog-card-content">
           <p className="catalog-card-format">[{formatLabel}]</p>

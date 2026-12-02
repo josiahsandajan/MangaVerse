@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS stories (
   id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
   title VARCHAR(180) NOT NULL,
+  alternate_titles JSON,
   author VARCHAR(120) NOT NULL,
   format ENUM('manga', 'manhwa', 'manhua', 'light-novel', 'web-novel') NOT NULL,
   status ENUM('ongoing', 'completed', 'hiatus') NOT NULL,
