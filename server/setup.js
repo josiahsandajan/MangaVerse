@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { MOCK_STORIES } from '../src/data/mockStories.js';
+import { STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
 import { isReadingUrl } from './catalog.js';
 import { createDatabase, withTransaction } from './db.js';
 
@@ -15,7 +16,7 @@ const linkedStories = [
     genres: ['Adventure', 'Fantasy'],
     chapters: null,
     isTrending: true,
-    sources: [['MANGA Plus', 'https://mangaplus.shueisha.co.jp/titles/100020']],
+    sources: [STARTER_READING_SOURCES.get('one-piece')],
   },
   {
     id: 'mother-of-learning',
@@ -28,7 +29,7 @@ const linkedStories = [
     genres: ['Fantasy', 'Mystery', 'Time Loop'],
     chapters: null,
     isTrending: true,
-    sources: [['Royal Road', 'https://www.royalroad.com/fiction/21220/mother-of-learning']],
+    sources: [STARTER_READING_SOURCES.get('mother-of-learning')],
   },
 ];
 

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createApp } from '../server/app.js';
 import { grantAdmin } from '../server/adminAccounts.js';
 import { createDatabase } from '../server/db.js';
+import { STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
 
 const tables = [
   'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
@@ -78,12 +79,23 @@ async function runChecks(base, connection) {
   assert.deepEqual((await request(storyPath, 200)).story.sources, []);
   console.log('Passed admin publishing and free reading source checks.');
 
+  const [provider, sourceUrl] = STARTER_READING_SOURCES.get('mother-of-learning');
+  const chapterSource = { provider, sourceUrl, freeSource: true };
   const { id: chapterStoryId } = await request('/admin/stories', 201, {
     method: 'POST',
-    body: { ...story, title: 'Mother of Learning', format: 'web-novel', provider: 'Royal Road',
-      sourceUrl: 'https://www.royalroad.com/fiction/21220/mother-of-learning', freeSource: true },
+    body: { ...story, title: 'Mother of Learning', format: 'web-novel', ...chapterSource },
   });
   const chapterPath = `/library/${chapterStoryId}`;
+  const chapterSourcesPath = `/admin/stories/${chapterStoryId}/sources`;
+  const { sources: [chapterListing] } = await request(chapterSourcesPath, 200);
+  const chapterListingPath = `${chapterSourcesPath}/${chapterListing.id}`;
+  await request(chapterListingPath, 204, {
+    method: 'PUT', body: { ...chapterSource, sourceUrl: 'https://www.royalroad.com/fiction/99999/another-story' },
+  });
+  await request(`${chapterPath}/open`, 404, { method: 'POST', body: { chapter: 1 } });
+  await request(chapterListingPath, 204, {
+    method: 'PUT', body: { ...chapterSource, sourceUrl: `${sourceUrl}/?ref=preview` },
+  });
   for (const chapter of [3, 1, 1]) {
     await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter } });
   }
