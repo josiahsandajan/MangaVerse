@@ -38,7 +38,7 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
         </p>
         {nextChapter && (
           <Button as="a" href={nextChapter.url} target="_blank" rel="noopener noreferrer"
-            rightIcon={ExternalLink} className="mt-3" onClick={() => recordChapter(nextChapter.number)}
+            rightIcon={ExternalLink} className="mt-3 h-auto min-h-10 wrap-anywhere py-2 text-left" onClick={() => recordChapter(nextChapter.number)}
             onAuxClick={(event) => { if (event.button === 1) recordChapter(nextChapter.number); }}>
             Continue reading · Chapter {nextChapter.number}<span className="sr-only"> (opens in a new tab)</span>
           </Button>
@@ -71,9 +71,9 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
         <ul aria-label="Provider chapter lists"
           className="flex flex-wrap gap-2 border-t border-[var(--mv-border)] p-5">
           {story.sources.map(({ provider, url }) => (
-            <li key={provider}>
+            <li key={provider} className="min-w-0 max-w-full">
               <Button as="a" href={url} target="_blank" rel="noopener noreferrer"
-                rightIcon={ExternalLink} variant="outline" size="lg">
+                rightIcon={ExternalLink} variant="outline" size="lg" className="h-auto min-h-11 wrap-anywhere py-2 text-left">
                 Browse chapters on {provider}<span className="sr-only"> (opens in a new tab)</span>
               </Button>
             </li>

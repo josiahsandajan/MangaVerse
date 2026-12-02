@@ -95,7 +95,7 @@ export function StoryReviews({ storyId }) {
   return (
     <section aria-labelledby="story-reviews" className="space-y-4 rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
       <div>
-        <h2 id="story-reviews" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold">
+        <h2 id="story-reviews" ref={headingRef} tabIndex={-1} className="flex scroll-mt-20 items-center gap-2 text-lg font-bold">
           <MessageSquare className="size-5 text-[var(--mv-accent-text)]" aria-hidden="true" />
           Reader reviews
         </h2>

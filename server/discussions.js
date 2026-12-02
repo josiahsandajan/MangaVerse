@@ -49,15 +49,26 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
     const user = await readUser(request);
     const [rows] = await database.execute(
       `SELECT c.id, c.user_id AS userId, u.username, c.body, c.contains_spoilers AS containsSpoilers,
-        c.created_at AS createdAt, (u.role = 'admin') AS isAdmin,
-        (SELECT COUNT(*) FROM discussion_comment_votes AS v WHERE v.comment_id = c.id) AS helpfulCount,
-        EXISTS(SELECT 1 FROM discussion_comment_votes AS v WHERE v.comment_id = c.id AND v.user_id = ?) AS viewerVoted
+        c.created_at AS createdAt, (u.role = 'admin') AS isAdmin
        FROM discussion_comments AS c JOIN users AS u ON u.id = c.user_id
        WHERE c.story_id = ? AND c.chapter = ? AND c.id < ? ORDER BY c.id DESC LIMIT ?`,
-      [user?.id ?? null, request.params.id, request.discussionChapter, before, PAGE_SIZE + 1]
+      [request.params.id, request.discussionChapter, before, PAGE_SIZE + 1]
     );
-    const comments = rows.slice(0, PAGE_SIZE).map((row) => ({
-      ...row, containsSpoilers: Boolean(row.containsSpoilers), viewerVoted: Boolean(row.viewerVoted),
+    const page = rows.slice(0, PAGE_SIZE);
+    if (page.length === 0) return response.json({ comments: [], nextCursor: null });
+
+    const commentIds = page.map(({ id }) => id);
+    const [votes] = await database.execute(
+      `SELECT comment_id AS commentId, COUNT(*) AS helpfulCount, MAX(user_id = ?) AS viewerVoted
+       FROM discussion_comment_votes WHERE comment_id IN (${commentIds.map(() => '?').join(', ')})
+       GROUP BY comment_id`,
+      [user?.id ?? null, ...commentIds]
+    );
+    const votesByComment = new Map(votes.map((vote) => [vote.commentId, vote]));
+    const comments = page.map((row) => ({
+      ...row, containsSpoilers: Boolean(row.containsSpoilers),
+      helpfulCount: votesByComment.get(row.id)?.helpfulCount ?? 0,
+      viewerVoted: Boolean(votesByComment.get(row.id)?.viewerVoted),
       isAdmin: Boolean(row.isAdmin),
     }));
     response.json({ comments, nextCursor: rows.length > PAGE_SIZE ? comments.at(-1).id : null });

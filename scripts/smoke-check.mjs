@@ -133,6 +133,7 @@ async function runChecks(base, connection) {
 
   const reviewPath = `${storyPath}/reviews`;
   const discussionPath = `/stories/${chapterStoryId}/discussions/1`;
+  assert.deepEqual(await request(discussionPath, 200), { comments: [], nextCursor: null });
   await request(reviewPath, 204, {
     method: 'PUT', body: { rating: 4, body: 'A spoiler review.', containsSpoilers: true },
   });
@@ -188,6 +189,10 @@ async function runChecks(base, connection) {
     const vote = await request(votePath, 200, { method });
     assert.equal(vote.helpfulCount, cast ? 1 : 0);
     assert.equal(vote.viewerVoted, cast);
+    const { comments: [comment] } = await request(discussionPath, 200);
+    assert.equal(comment.id, commentId);
+    assert.equal(comment.helpfulCount, cast ? 1 : 0);
+    assert.equal(comment.viewerVoted, cast);
   }
   const { entries: comments } = await request('/admin/moderation?type=comments', 200);
   assert.equal(comments[0].id, commentId);
@@ -196,6 +201,7 @@ async function runChecks(base, connection) {
   const { entries: reviewQueue } = await request('/admin/moderation?type=reviews', 200);
   assert.equal(reviewQueue[0].userId, visitor.id);
   await request(`/admin/moderation/comments/${commentId}`, 204, { method: 'DELETE' });
+  assert.deepEqual(await request(discussionPath, 200), { comments: [], nextCursor: null });
   await request(`/admin/moderation/reviews/${id}/${visitor.id}`, 204, { method: 'DELETE' });
   assert.deepEqual((await request(reviewPath, 200)).reviews, []);
   assert.deepEqual((await request('/admin/moderation?type=comments', 200)).entries, []);

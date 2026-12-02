@@ -18,6 +18,13 @@ import { FORMAT_LABELS } from '../data/mockStories';
 import { useApiData } from '../hooks/useApiData';
 import NotFoundPage from './NotFoundPage';
 
+const STORY_SECTIONS = [
+  ['reading-sources', 'Where to read'],
+  ['reading-progress', 'Your progress'],
+  ['story-reviews', 'Reviews'],
+  ['story-discussion', 'Discussion'],
+];
+
 function ProgressForm({ story, initialChapter, onSave }) {
   const [chapter, setChapter] = useState(initialChapter || '');
   const [savedChapter, setSavedChapter] = useState(initialChapter);
@@ -79,8 +86,8 @@ function StoryReadingAndProgress({ story }) {
     <>
       <StoryReading story={story} trackProgress={Boolean(auth.user)}
         savedChapter={manualChapter ?? progress.data?.chapter} onProgressRecorded={refreshProgress} />
-      <section className="rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
-        <h2 className="text-lg font-bold">Your progress</h2>
+      <section aria-labelledby="reading-progress" className="border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
+        <h2 id="reading-progress" tabIndex={-1} className="scroll-mt-20 text-lg font-bold">Your progress</h2>
         {auth.error ? <RequestError error={auth.error} retry={auth.retry} /> : auth.loading || progress.loading ? (
           <p role="status" className="mt-2 text-sm text-[var(--mv-text-secondary)]">Loading progress…</p>
         ) : !auth.user ? (
@@ -99,7 +106,7 @@ function StoryReadingAndProgress({ story }) {
 
 export default function StoryPage() {
   const { id } = useParams();
-  const { hash } = useLocation();
+  const { hash, key: locationKey } = useLocation();
   const { user } = useAuth();
   const { data, loading, error, retry } = useApiData(`/stories/${encodeURIComponent(id)}`);
   const story = data?.story;
@@ -108,14 +115,15 @@ export default function StoryPage() {
   }, [story?.title, error?.status]);
 
   useEffect(() => {
-    if (!story || hash !== '#reading-sources') return;
+    const sectionId = hash.slice(1);
+    if (!story || !STORY_SECTIONS.some(([id]) => id === sectionId)) return;
     const frame = requestAnimationFrame(() => {
-      const heading = document.getElementById('reading-sources');
+      const heading = document.getElementById(sectionId);
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView({ block: 'start' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [hash, story]);
+  }, [hash, locationKey, story]);
   if (error?.status === 404) return <NotFoundPage />;
 
   const credit = CREATOR_CREDITS.get(story?.id);
@@ -127,56 +135,71 @@ export default function StoryPage() {
       {loading && <p role="status" className="mt-5">Loading story…</p>}
       {error && <div className="mt-5"><RequestError error={error} retry={retry} /></div>}
       {story && (
-        <div className="mt-5 grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)] sm:gap-6 lg:gap-x-10">
-          <StoryCover story={story} className="sm:row-span-2" />
-          <header className="min-w-0">
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="accent">{FORMAT_LABELS[story.format]}</Badge>
-              <Badge variant="neutral" className="capitalize">{story.status}</Badge>
+        <div className="mt-5 space-y-5 sm:space-y-6">
+          <div className="story-masthead">
+            <StoryCover story={story} className="story-masthead-cover" />
+            <header className="min-w-0">
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="accent">{FORMAT_LABELS[story.format]}</Badge>
+                <Badge variant="neutral" className="capitalize">{story.status}</Badge>
+              </div>
+              <h1 className="mt-2 text-2xl font-extrabold sm:mt-3 sm:text-4xl lg:text-5xl">{story.title}</h1>
+              <p className="mt-1 wrap-anywhere text-[var(--mv-text-secondary)]">
+                By {credit?.name === story.author ? (
+                  <>
+                    <a href={credit.url}
+                      className="inline wrap-anywhere font-semibold text-[var(--mv-accent-text)] underline underline-offset-4">
+                      {story.author}
+                      <span className="sr-only"> ({credit.label})</span>
+                      <ExternalLink className="ml-1" aria-hidden="true" />
+                    </a>
+                    <span className="ml-2 text-xs">{credit.label}</span>
+                  </>
+                ) : story.author}
+              </p>
+              {story.description && <p className="mt-4 max-w-prose whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed sm:text-base">{story.description}</p>}
+              <ul aria-label="Genres" className="mt-3 flex flex-wrap gap-2">
+                {story.genres.map((genre) => <li className="min-w-0" key={genre}><Badge className="max-w-full wrap-anywhere">{genre}</Badge></li>)}
+              </ul>
+              {user?.role === 'admin' && (
+                <Button as={Link} to={`/admin/stories/${encodeURIComponent(story.id)}/edit`} variant="outline"
+                  size="sm" leftIcon={Pencil} className="mt-3">Edit story</Button>
+              )}
+            </header>
+          </div>
+          <nav aria-label="Story sections" className="flex flex-wrap gap-2">
+            {STORY_SECTIONS.map(([sectionId, label]) => (
+              <Button key={sectionId} as={Link} to={{ hash: `#${sectionId}` }} size="sm"
+                variant={hash === `#${sectionId}` ? 'secondary' : 'outline'}
+                aria-current={hash === `#${sectionId}` ? 'location' : undefined}>
+                {label}
+              </Button>
+            ))}
+          </nav>
+          <div className="story-details">
+            <div className="min-w-0 space-y-5">
+              <StoryReadingAndProgress key={`reading:${story.id}:${user?.id ?? 'guest'}`} story={story} />
+              {user && <StoryListPicker key={`${story.id}:${user.id}`} storyId={story.id} />}
+              {story.editions?.length > 0 && (
+                <section aria-labelledby="other-editions" className="rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
+                  <h2 id="other-editions" className="text-lg font-bold">Other editions</h2>
+                  <ul className="mt-2 divide-y divide-[var(--mv-border)]">
+                    {story.editions.map(({ id, title, format }) => (
+                      <li key={id}>
+                        <Link to={`/story/${encodeURIComponent(id)}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold text-[var(--mv-accent-text)] hover:bg-[var(--mv-surface-subtle)]">
+                          <span className="min-w-0 wrap-anywhere">{title}</span>
+                          <Badge>{FORMAT_LABELS[format]}</Badge>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
-            <h1 className="mt-2 text-2xl font-extrabold sm:mt-3 sm:text-4xl lg:text-5xl">{story.title}</h1>
-            <p className="mt-1 text-[var(--mv-text-secondary)]">
-              By {credit?.name === story.author ? (
-                <>
-                  <a href={credit.url}
-                    className="inline wrap-anywhere font-semibold text-[var(--mv-accent-text)] underline underline-offset-4">
-                    {story.author}
-                    <span className="sr-only"> ({credit.label})</span>
-                    <ExternalLink className="ml-1" aria-hidden="true" />
-                  </a>
-                  <span className="ml-2 text-xs">{credit.label}</span>
-                </>
-              ) : story.author}
-            </p>
-            <ul aria-label="Genres" className="mt-3 flex flex-wrap gap-2">
-              {story.genres.map((genre) => <li className="min-w-0" key={genre}><Badge className="max-w-full wrap-anywhere">{genre}</Badge></li>)}
-            </ul>
-            {user?.role === 'admin' && (
-              <Button as={Link} to={`/admin/stories/${encodeURIComponent(story.id)}/edit`} variant="outline"
-                size="sm" leftIcon={Pencil} className="mt-3">Edit story</Button>
-            )}
-          </header>
-          <div className="col-span-2 space-y-5 sm:col-span-1 sm:col-start-2">
-            {story.description && <p className="max-w-prose leading-relaxed">{story.description}</p>}
-            {story.editions?.length > 0 && (
-              <section aria-labelledby="other-editions" className="rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
-                <h2 id="other-editions" className="text-lg font-bold">Other editions</h2>
-                <ul className="mt-2 divide-y divide-[var(--mv-border)]">
-                  {story.editions.map(({ id, title, format }) => (
-                    <li key={id}>
-                      <Link to={`/story/${encodeURIComponent(id)}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold text-[var(--mv-accent-text)] hover:bg-[var(--mv-surface-subtle)]">
-                        <span className="min-w-0 wrap-anywhere">{title}</span>
-                        <Badge>{FORMAT_LABELS[format]}</Badge>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            <StoryReadingAndProgress key={`reading:${story.id}:${user?.id ?? 'guest'}`} story={story} />
-            {user && <StoryListPicker key={`${story.id}:${user.id}`} storyId={story.id} />}
-            <StoryReviews key={`reviews:${story.id}:${user?.id ?? 'guest'}`} storyId={story.id} />
-            <StoryDiscussion key={`discussion:${story.id}`} story={story} />
+            <div className="min-w-0 space-y-5">
+              <StoryReviews key={`reviews:${story.id}:${user?.id ?? 'guest'}`} storyId={story.id} />
+              <StoryDiscussion key={`discussion:${story.id}`} story={story} />
+            </div>
           </div>
         </div>
       )}
