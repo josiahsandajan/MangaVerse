@@ -5,12 +5,12 @@ import { useApiData } from '../../hooks/useApiData';
 import { StoryCover } from '../story/StoryCover';
 import { ArrowRight } from '../ui/AsciiIcons';
 
-export function ContinueReading({ catalog }) {
+export function ContinueReading() {
   const { data } = useApiData('/library');
   const story = data?.stories.find(isReadingInProgress);
   if (!story) return null;
 
-  const canRead = catalog.some(({ id, readingProvider }) => id === story.id && readingProvider);
+  const canRead = Boolean(story.readingProvider);
   const action = canRead ? 'Continue reading' : 'View progress';
   const section = canRead ? 'reading-sources' : 'reading-progress';
   const unit = getReadingUnit(story.format).toLowerCase();

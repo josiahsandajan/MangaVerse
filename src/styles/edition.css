@@ -270,7 +270,8 @@
   display: grid;
   grid-template-columns: clamp(4.5rem, 19vw, 11rem) minmax(0, 1fr);
   align-items: start;
-  gap: clamp(0.75rem, 3vw, 2.5rem);
+  column-gap: clamp(0.75rem, 3vw, 2.5rem);
+  row-gap: 1rem;
   border: 1px solid var(--mv-border-strong);
   border-inline-start: 3px solid var(--mv-accent);
   background: var(--mv-surface);
@@ -279,6 +280,14 @@
 
 .story-masthead-cover {
   box-shadow: 3px 3px 0 var(--mv-border);
+}
+
+.story-masthead-details { grid-column: 1 / -1; min-width: 0; }
+
+@media (min-width: 40rem) {
+  .story-masthead { grid-template-rows: auto 1fr; }
+  .story-masthead-cover { grid-row: 1 / span 2; }
+  .story-masthead-details { grid-column: 2; }
 }
 
 .story-details {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createAuth } from './auth.js';
-import { isReadingUrl, presentStory, readCatalog, STORY_COLUMNS } from './catalog.js';
+import { isReadingUrl, presentStory, presentStoriesWithProviders, readCatalog, STORY_COLUMNS } from './catalog.js';
 import { createReviews } from './reviews.js';
 import { createDiscussions } from './discussions.js';
 import { createModeration, createReport } from './moderation.js';
@@ -113,7 +113,8 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
       const params = [request.user.id, id, chapter];
       await connection.execute(
         `INSERT INTO reading_progress (user_id, story_id, chapter, confirmed_chapter) VALUES (?, ?, ?, 0)
-         ON DUPLICATE KEY UPDATE chapter = GREATEST(chapter, ?), updated_at = CURRENT_TIMESTAMP(3)`,
+         ON DUPLICATE KEY UPDATE confirmed_chapter = COALESCE(confirmed_chapter, chapter),
+           chapter = GREATEST(chapter, ?), updated_at = CURRENT_TIMESTAMP(3)`,
         [...params, chapter]
       );
       await connection.execute(
@@ -140,7 +141,15 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
        WHERE p.user_id = ? ORDER BY p.updated_at DESC, s.id`,
       [request.user.id]
     );
-    response.json({ stories: rows.map((row) => ({ ...presentStory(row), completed: row.completed === null ? null : Boolean(row.completed) })) });
+    const [sources] = rows.length ? await database.execute(
+      `SELECT r.story_id, r.provider, r.url FROM reading_sources AS r
+       JOIN reading_progress AS p ON p.story_id = r.story_id WHERE p.user_id = ? ORDER BY r.provider`,
+      [request.user.id]
+    ) : [[]];
+    const stories = presentStoriesWithProviders(rows, sources).map((story) => ({
+      ...story, completed: story.completed === null ? null : Boolean(story.completed),
+    }));
+    response.json({ stories });
   });
 
   api.get('/library/:id', async (request, response) => {

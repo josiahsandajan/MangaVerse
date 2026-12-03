@@ -28,7 +28,7 @@ const STORY_SECTIONS = [
 ];
 
 function ProgressForm({ story, progress, onSave }) {
-  const [chapter, setChapter] = useState(progress.confirmedChapter || '');
+  const [chapter, setChapter] = useState((progress.confirmedChapter ?? progress.chapter) || '');
   const [confirmedChapter, setConfirmedChapter] = useState(progress.confirmedChapter);
   const [savedChapter, setSavedChapter] = useState(progress.chapter);
   const [completion, setCompletion] = useState(progress.completed);
@@ -169,9 +169,9 @@ export default function StoryPage() {
       {error && <div className="mt-5"><RequestError error={error} retry={retry} /></div>}
       {story && (
         <div className="mt-5 space-y-5 sm:space-y-6">
-          <div className="story-masthead">
+          <header className="story-masthead">
             <StoryCover story={story} className="story-masthead-cover" />
-            <header className="min-w-0">
+            <div className="min-w-0">
               <div className="flex flex-wrap gap-2">
                 <Badge variant="accent">{FORMAT_LABELS[story.format]}</Badge>
                 <Badge variant="neutral" className="capitalize">{story.status}</Badge>
@@ -190,16 +190,20 @@ export default function StoryPage() {
                   </>
                 ) : story.author}
               </p>
-              {story.description && <p className="mt-4 max-w-prose whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed sm:text-base">{story.description}</p>}
-              <ul aria-label="Genres" className="mt-3 flex flex-wrap gap-2">
-                {story.genres.map((genre) => <li className="min-w-0" key={genre}><Badge className="max-w-full wrap-anywhere">{genre}</Badge></li>)}
-              </ul>
-              {user?.role === 'admin' && (
-                <Button as={Link} to={`/admin/stories/${encodeURIComponent(story.id)}/edit`} variant="outline"
-                  size="sm" leftIcon={Pencil} className="mt-3">Edit story</Button>
-              )}
-            </header>
-          </div>
+            </div>
+            {(story.description || story.genres.length > 0 || user?.role === 'admin') && (
+              <div className="story-masthead-details space-y-3">
+                {story.description && <p className="max-w-prose whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed sm:text-base">{story.description}</p>}
+                {story.genres.length > 0 && <ul aria-label="Genres" className="flex flex-wrap gap-2">
+                  {story.genres.map((genre) => <li className="min-w-0" key={genre}><Badge className="max-w-full wrap-anywhere">{genre}</Badge></li>)}
+                </ul>}
+                {user?.role === 'admin' && (
+                  <Button as={Link} to={`/admin/stories/${encodeURIComponent(story.id)}/edit`} variant="outline"
+                    size="sm" leftIcon={Pencil}>Edit story</Button>
+                )}
+              </div>
+            )}
+          </header>
           <nav aria-label="Story sections" className="flex flex-wrap gap-2">
             {STORY_SECTIONS.map(([sectionId, label]) => (
               <Button key={sectionId} as={Link} to={{ hash: `#${sectionId}` }} state={state} size="sm"

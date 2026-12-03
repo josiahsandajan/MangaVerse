@@ -51,7 +51,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {user && <ContinueReading key={user.id} catalog={catalog} />}
+      {user && <ContinueReading key={user.id} />}
 
       <section aria-labelledby="home-shelf-title" className="home-shelf">
         <div className="home-section-heading">

@@ -4,13 +4,13 @@ const BADGE_VARIANTS = {
   accent:
     'bg-[var(--mv-accent-soft)] text-[var(--mv-accent-text)] border-transparent',
   success:
-    'bg-[var(--mv-success-soft)] text-[var(--mv-success)] border-transparent',
+    'bg-[var(--mv-success-soft)] text-[var(--mv-success-text)] border-transparent',
   warning:
-    'bg-[var(--mv-warning-soft)] text-[var(--mv-warning)] border-transparent',
+    'bg-[var(--mv-warning-soft)] text-[var(--mv-warning-text)] border-transparent',
   error:
-    'bg-[var(--mv-error-soft)] text-[var(--mv-error)] border-transparent',
+    'bg-[var(--mv-error-soft)] text-[var(--mv-error-text)] border-transparent',
   info:
-    'bg-[var(--mv-info-soft)] text-[var(--mv-info)] border-transparent',
+    'bg-[var(--mv-info-soft)] text-[var(--mv-info-text)] border-transparent',
 };
 
 export function Badge({

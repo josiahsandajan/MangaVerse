@@ -2,7 +2,7 @@ import { forwardRef, useId } from 'react';
 
 const STATUS_BORDER = {
   default:
-    'border-[var(--mv-border)] focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)]',
+    'border-[var(--mv-border-control)] focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)]',
   error:
     'border-[var(--mv-error)] focus:border-[var(--mv-error)] focus:ring-2 focus:ring-[var(--mv-error-soft)]',
   success:
@@ -70,9 +70,9 @@ export const Input = forwardRef(function Input({
           className={[
             'text-xs',
             error
-              ? 'text-[var(--mv-error)]'
+              ? 'text-[var(--mv-error-text)]'
               : success
-              ? 'text-[var(--mv-success)]'
+              ? 'text-[var(--mv-success-text)]'
               : 'text-[var(--mv-text-secondary)]',
           ].join(' ')}
         >

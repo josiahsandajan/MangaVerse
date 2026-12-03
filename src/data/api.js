@@ -1,3 +1,5 @@
+export const SESSION_EXPIRED_EVENT = 'mangaverse:session-expired';
+
 export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   const headers = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-MangaVerse-Request'] = '1';
@@ -17,6 +19,9 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
     throw new Error('Could not reach MangaVerse. Check your connection.', { cause: error });
   }
   if (response.status === 204) return null;
+  if (response.status === 401 && !signal?.aborted && !path.startsWith('/auth/')) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
   const payload = response.headers.get('content-type')?.includes('application/json')
     ? await response.json().catch((error) => {
       if (!(error instanceof SyntaxError)) throw error;

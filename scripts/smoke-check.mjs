@@ -146,6 +146,13 @@ async function runChecks(base, connection) {
   assert.equal(getResumeChapter(royalRoadChapters, 1, null)?.number, 2, 'Preserve the next link for older saved progress.');
   assert.equal(getResumeChapter(royalRoadChapters, 0, 0), null, 'Read-later entries have no resume chapter.');
   assert.equal(getResumeChapter(royalRoadChapters, 3, 3), null, 'An unlinked next chapter is never guessed.');
+  // A saved place from before confirmed_chapter existed counts as previously read.
+  await connection.execute(
+    'UPDATE reading_progress SET chapter = 1, confirmed_chapter = NULL WHERE user_id = ? AND story_id = ?',
+    [user.id, chapterStoryId]
+  );
+  await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter: 2 } });
+  assert.deepEqual(await request(chapterPath, 200), { chapter: 2, confirmedChapter: 1, completed: null });
   await request(chapterPath, 200, { method: 'PUT', body: { chapter: 1 } });
   await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter: 3 } });
   await request(`${chapterPath}/completion`, 204, { method: 'PUT', body: { completed: true } });
@@ -153,6 +160,7 @@ async function runChecks(base, connection) {
   const completedStory = (await request('/library', 200)).stories.find((entry) => entry.id === chapterStoryId);
   assert.equal(completedStory.completed, true);
   assert.equal(completedStory.confirmedChapter, 1);
+  assert.equal(completedStory.readingProvider, provider);
   assert.equal(isReadingInProgress(completedStory), false);
   await request(`${chapterPath}/completion`, 204, { method: 'PUT', body: { completed: false } });
   assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: false });
@@ -161,6 +169,7 @@ async function runChecks(base, connection) {
 
   await request(`/library/${id}`, 200, { method: 'PUT', body: { chapter: 3 } });
   assert.equal((await request(`/library/${id}`, 200)).chapter, 3);
+  assert.equal((await request('/library', 200)).stories.find((entry) => entry.id === id).readingProvider, null);
   const { list } = await request('/lists', 201, { method: 'POST', body: { name: 'Weekend reads' } });
   const listPath = `/lists/${list.id}`;
   await request(`${listPath}/stories/${id}`, 204, { method: 'PUT' });
@@ -173,6 +182,8 @@ async function runChecks(base, connection) {
   assert.equal((await request(`/library/${id}`, 200)).chapter, null);
   assert.deepEqual((await request('/library/history/recent', 200)).entries, []);
   await request(listPath, 404);
+  await request(listPath, 404, { method: 'PATCH', body: { name: 'Another name' } });
+  await request(listPath, 404, { method: 'DELETE' });
   console.log('Passed automatic and manual progress, private history, and custom list checks.');
 
   const reviewPath = `${storyPath}/reviews`;
@@ -266,6 +277,16 @@ async function runChecks(base, connection) {
   assert.ok(reports.every((entry) => !Object.hasOwn(entry, 'userId')));
   await request(`${reportPath}/${reports[0].id}`, 204, { method: 'PUT' });
   assert.deepEqual((await request(reportPath, 200)).entries.map(({ id }) => id), reports.slice(1).map(({ id }) => id));
+  const sourceReportId = reports[2].id;
+  await request(`${reportPath}/${sourceReportId}`, 204, { method: 'PUT' });
+  await request('/auth/logout', 204, { method: 'POST' });
+  await request('/auth/login', 200, { method: 'POST', body: visitorCredentials });
+  await request('/reports', 204, { method: 'POST', body: sourceReport });
+  await request('/reports', 204, { method: 'POST', body: sourceReport });
+  await request('/auth/logout', 204, { method: 'POST' });
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  assert.deepEqual((await request(reportPath, 200)).entries.map(({ id }) => id), [sourceReportId, reports[1].id],
+    'Reporting a broken link again after closure reopens it once at the top of the queue.');
   await request(`/admin/moderation/comments/${commentId}`, 204, { method: 'DELETE' });
   assert.deepEqual(await request(discussionPath, 200), { comments: [], nextCursor: null });
   await request(`/admin/moderation/reviews/${id}/${visitor.id}`, 204, { method: 'DELETE' });

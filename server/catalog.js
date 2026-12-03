@@ -37,9 +37,7 @@ export function readFreeReadingSource(fields) {
   return { provider, url };
 }
 
-export async function readCatalog(database) {
-  const [rows] = await database.query(`SELECT ${STORY_COLUMNS} FROM stories AS s ORDER BY s.display_order, s.id`);
-  const [sources] = await database.query('SELECT story_id, provider, url FROM reading_sources ORDER BY provider');
+export function presentStoriesWithProviders(rows, sources) {
   const providers = new Map();
   for (const source of sources) {
     if (!providers.has(source.story_id) && isReadingUrl(source.url)) {
@@ -47,4 +45,10 @@ export async function readCatalog(database) {
     }
   }
   return rows.map((row) => ({ ...presentStory(row), readingProvider: providers.get(row.id) ?? null }));
+}
+
+export async function readCatalog(database) {
+  const [rows] = await database.query(`SELECT ${STORY_COLUMNS} FROM stories AS s ORDER BY s.display_order, s.id`);
+  const [sources] = await database.query('SELECT story_id, provider, url FROM reading_sources ORDER BY provider');
+  return presentStoriesWithProviders(rows, sources);
 }

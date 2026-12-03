@@ -40,6 +40,8 @@ function getShelf(story) {
 function LibraryStory({ story, shelf, navigationState, onRemove, removing }) {
   const storyPath = `/story/${encodeURIComponent(story.id)}`;
   const unit = getReadingUnit(story.format).toLowerCase();
+  const confirmed = story.confirmedChapter ?? story.lastChapter;
+  const action = story.readingProvider ? 'Continue reading' : 'View progress';
 
   return (
     <li className="flex min-w-0 flex-col border border-[var(--mv-border)] bg-[var(--mv-surface)]">
@@ -52,8 +54,8 @@ function LibraryStory({ story, shelf, navigationState, onRemove, removing }) {
           {story.lastChapter > 0 && (
             <p className="mt-1 text-sm font-medium text-[var(--mv-accent-text)]">Saved at {unit} {story.lastChapter}</p>
           )}
-          {story.confirmedChapter > 0 && (
-            <p className="mt-1 text-xs text-[var(--mv-text-secondary)]">Last read: {unit} {story.confirmedChapter}</p>
+          {confirmed > 0 && (
+            <p className="mt-1 text-xs text-[var(--mv-text-secondary)]">Last read: {unit} {confirmed}</p>
           )}
         </div>
         <ArrowRight className="h-4 w-4 shrink-0 text-[var(--mv-accent-text)]" aria-hidden="true" />
@@ -61,8 +63,9 @@ function LibraryStory({ story, shelf, navigationState, onRemove, removing }) {
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--mv-border)] p-2">
         <Badge variant={shelf === 'completed' ? 'success' : 'neutral'}>{SHELF_LABELS[shelf]}</Badge>
         {shelf === 'reading' && (
-          <Button as={Link} to={`${storyPath}#reading-sources`} state={navigationState} size="sm" variant="outline"
-            aria-label={`Continue reading ${story.title}`}>Continue reading</Button>
+          <Button as={Link} to={`${storyPath}#${story.readingProvider ? 'reading-sources' : 'reading-progress'}`}
+            state={navigationState} size="sm" variant="outline"
+            aria-label={`${action} ${story.title}`}>{action}</Button>
         )}
         <Button size="sm" variant="ghost" className="ml-auto" disabled={Boolean(removing)} loading={removing === story.id}
           aria-label={`Remove ${story.title} from library`} onClick={() => onRemove(story)}>Remove</Button>

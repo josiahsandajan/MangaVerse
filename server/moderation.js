@@ -28,8 +28,9 @@ export function createReport(database, validStoryId) {
     if (!entry) return response.status(404).json({ error: 'This item is no longer available.' });
     await database.execute(
       `INSERT INTO reader_reports (user_id, story_id, kind, target_id, reason) VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE id = id`,
-      [request.user.id, storyId, kind, targetId, reason]
+       ON DUPLICATE KEY UPDATE reason = IF(resolved_at IS NULL, reason, ?),
+         created_at = IF(resolved_at IS NULL, created_at, CURRENT_TIMESTAMP(3)), resolved_at = NULL`,
+      [request.user.id, storyId, kind, targetId, reason, reason]
     );
     response.status(204).end();
   };
@@ -51,7 +52,7 @@ export function createModeration(database, { requireAdmin, validStoryId }) {
        LEFT JOIN discussion_comments AS c ON p.kind = 'comment' AND c.id = p.target_id AND c.story_id = p.story_id
        LEFT JOIN story_reviews AS r ON p.kind = 'review' AND r.user_id = p.target_id AND r.story_id = p.story_id
        LEFT JOIN reading_sources AS rs ON p.kind = 'source' AND rs.id = p.target_id AND rs.story_id = p.story_id
-       WHERE p.resolved_at IS NULL ORDER BY p.id DESC LIMIT ? OFFSET ?`,
+       WHERE p.resolved_at IS NULL ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?`,
       [PAGE_SIZE + 1, (Number(page) - 1) * PAGE_SIZE]
     );
     response.json({ entries: rows.slice(0, PAGE_SIZE), hasNextPage: rows.length > PAGE_SIZE });

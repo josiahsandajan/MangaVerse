@@ -37,7 +37,7 @@ export function Textarea({
           'disabled:cursor-not-allowed disabled:bg-[var(--mv-surface-subtle)] disabled:opacity-60',
           error
             ? 'border-[var(--mv-error)] focus:border-[var(--mv-error)] focus:ring-2 focus:ring-[var(--mv-error-soft)]'
-            : 'border-[var(--mv-border)] focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)]',
+            : 'border-[var(--mv-border-control)] focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)]',
         ].join(' ')}
         {...props}
       />
@@ -45,7 +45,7 @@ export function Textarea({
         <p
           id={messageId}
           className={`text-xs ${
-            error ? 'text-[var(--mv-error)]' : 'text-[var(--mv-text-secondary)]'
+            error ? 'text-[var(--mv-error-text)]' : 'text-[var(--mv-text-secondary)]'
           }`}
         >
           {message}
