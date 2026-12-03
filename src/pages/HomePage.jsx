@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
+import { ContinueReading } from '../components/library/ContinueReading';
 import { StoryCover } from '../components/story/StoryCover';
 import { Container } from '../components/ui/Container';
 import { RequestError } from '../components/ui/RequestError';
+import { useAuth } from '../context/AuthContext';
 import { getReadableStories } from '../data/catalog';
 import { FORMAT_LABELS } from '../data/mockStories';
 import { useApiData } from '../hooks/useApiData';
@@ -29,8 +31,10 @@ function ShelfStory({ story }) {
 }
 
 export default function HomePage() {
+  const { user } = useAuth();
   const { data, error, loading, retry } = useApiData('/stories');
-  const readable = getReadableStories(data?.stories ?? []).slice(0, SHELF_SIZE);
+  const catalog = data?.stories ?? [];
+  const readable = getReadableStories(catalog).slice(0, SHELF_SIZE);
 
   return (
     <Container className="py-5 sm:py-8">
@@ -46,6 +50,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {user && <ContinueReading key={user.id} catalog={catalog} />}
 
       <section aria-labelledby="home-shelf-title" className="home-shelf">
         <div className="home-section-heading">

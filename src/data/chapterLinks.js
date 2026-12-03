@@ -1,8 +1,15 @@
-// Chapter metadata and links from the providers' own listings.
 export function getReadingUnit(format) {
   return format === 'manhwa' ? 'Episode' : 'Chapter';
 }
 
+export function getResumeChapter(chapters, savedChapter, confirmedChapter) {
+  if (!(savedChapter > 0)) return null;
+  const hasUnconfirmedOpening = confirmedChapter != null && savedChapter > confirmedChapter;
+  const chapterToOpen = hasUnconfirmedOpening ? savedChapter : savedChapter + 1;
+  return chapters.find(({ number }) => number === chapterToOpen) ?? null;
+}
+
+// Chapter metadata and links from the providers' own listings.
 export const STARTER_READING_SOURCES = new Map([
   ['one-piece', ['MANGA Plus', 'https://mangaplus.shueisha.co.jp/titles/100020']],
   ['mother-of-learning', ['Royal Road', 'https://www.royalroad.com/fiction/21220/mother-of-learning']],

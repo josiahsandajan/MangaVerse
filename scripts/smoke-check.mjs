@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { createApp } from '../server/app.js';
 import { grantAdmin } from '../server/adminAccounts.js';
 import { createDatabase } from '../server/db.js';
-import { getLinkedChapters, STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
-import { isReadingComplete, matchesCatalogSearch } from '../src/data/catalog.js';
+import { getLinkedChapters, getResumeChapter, STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
+import { isReadingComplete, isReadingInProgress, matchesCatalogSearch } from '../src/data/catalog.js';
 
 const tables = [
   'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
@@ -140,6 +140,12 @@ async function runChecks(base, connection) {
   const knownTotal = { status: 'completed', chapters: 3 };
   assert.equal(isReadingComplete(knownTotal, 3, null, 0), false);
   assert.equal(isReadingComplete(knownTotal, 3, null, null), true, 'Older library records retain inferred completion.');
+  const royalRoadChapters = getLinkedChapters(chapterStoryId, [{ provider, url: sourceUrl }]);
+  assert.equal(getResumeChapter(royalRoadChapters, 1, 0)?.number, 1, 'Return to the opened chapter until it is confirmed.');
+  assert.equal(getResumeChapter(royalRoadChapters, 1, 1)?.number, 2, 'Offer the next chapter after confirmation.');
+  assert.equal(getResumeChapter(royalRoadChapters, 1, null)?.number, 2, 'Preserve the next link for older saved progress.');
+  assert.equal(getResumeChapter(royalRoadChapters, 0, 0), null, 'Read-later entries have no resume chapter.');
+  assert.equal(getResumeChapter(royalRoadChapters, 3, 3), null, 'An unlinked next chapter is never guessed.');
   await request(chapterPath, 200, { method: 'PUT', body: { chapter: 1 } });
   await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter: 3 } });
   await request(`${chapterPath}/completion`, 204, { method: 'PUT', body: { completed: true } });
@@ -147,8 +153,10 @@ async function runChecks(base, connection) {
   const completedStory = (await request('/library', 200)).stories.find((entry) => entry.id === chapterStoryId);
   assert.equal(completedStory.completed, true);
   assert.equal(completedStory.confirmedChapter, 1);
+  assert.equal(isReadingInProgress(completedStory), false);
   await request(`${chapterPath}/completion`, 204, { method: 'PUT', body: { completed: false } });
   assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: false });
+  assert.equal((await request('/library', 200)).stories.find(isReadingInProgress).id, chapterStoryId);
   await request(`/library/${id}/completion`, 400, { method: 'PUT', body: { completed: true } });
 
   await request(`/library/${id}`, 200, { method: 'PUT', body: { chapter: 3 } });

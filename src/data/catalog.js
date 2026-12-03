@@ -14,6 +14,10 @@ export function isReadingComplete(story, chapter, completed, confirmedChapter) {
   return completed ?? (story.status === 'completed' && story.chapters > 0 && (confirmedChapter ?? chapter) >= story.chapters);
 }
 
+export function isReadingInProgress(story) {
+  return story.lastChapter > 0 && !isReadingComplete(story, story.lastChapter, story.completed, story.confirmedChapter);
+}
+
 function normalizeSearch(value) {
   return value.normalize('NFKD').replace(/\p{Mark}/gu, '').replace(/[‘’]/g, "'").toLowerCase();
 }

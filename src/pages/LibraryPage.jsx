@@ -13,7 +13,7 @@ import { PageHeading } from '../components/ui/PageHeading';
 import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
-import { isReadingComplete } from '../data/catalog';
+import { isReadingComplete, isReadingInProgress } from '../data/catalog';
 import { getReadingUnit } from '../data/chapterLinks';
 import { useApiData } from '../hooks/useApiData';
 import { FORMAT_LABELS } from '../data/mockStories';
@@ -111,7 +111,7 @@ function SignedInLibrary({ user, signOut }) {
   const stories = (data?.stories ?? []).filter((story) => !removedIds.includes(story.id));
   const isFinished = (story) => isReadingComplete(story, story.lastChapter, story.completed, story.confirmedChapter);
   const completedStories = stories.filter(isFinished);
-  const readingStories = stories.filter((story) => story.lastChapter > 0 && !isFinished(story));
+  const readingStories = stories.filter(isReadingInProgress);
   const savedStories = stories.filter((story) => story.lastChapter === 0 && !isFinished(story));
   const initials = user.username.slice(0, 1).toUpperCase();
 

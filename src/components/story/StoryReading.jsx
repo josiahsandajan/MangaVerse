@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
 import { BookOpen, ExternalLink } from '../ui/AsciiIcons';
 import { apiRequest } from '../../data/api';
-import { getLinkedChapters, getReadingUnit } from '../../data/chapterLinks';
+import { getLinkedChapters, getReadingUnit, getResumeChapter } from '../../data/chapterLinks';
 import { Button } from '../ui/Button';
 import { ReportControl } from './ReportControl';
 
-export function StoryReading({ story, trackProgress, savedChapter, onProgressRecorded }) {
+export function StoryReading({ story, trackProgress, savedChapter, confirmedChapter, onProgressRecorded }) {
   const chapters = getLinkedChapters(story.id, story.sources);
-  const nextChapter = savedChapter > 0 ? chapters.find(({ number }) => number === savedChapter + 1) : null;
+  const suggestedChapter = getResumeChapter(chapters, savedChapter, confirmedChapter);
   const unit = getReadingUnit(story.format);
   const unitLower = unit.toLowerCase();
   const [notice, setNotice] = useState('');
@@ -39,11 +39,12 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
             ? 'Links open on the reading provider in a new tab.'
             : 'No reading links are available for this title yet.'}
         </p>
-        {nextChapter && (
-          <Button as="a" href={nextChapter.url} target="_blank" rel="noopener noreferrer"
-            rightIcon={ExternalLink} className="mt-3 h-auto min-h-10 wrap-anywhere py-2 text-left" onClick={() => recordChapter(nextChapter.number)}
-            onAuxClick={(event) => { if (event.button === 1) recordChapter(nextChapter.number); }}>
-            Continue reading · {unit} {nextChapter.number}<span className="sr-only"> (opens in a new tab)</span>
+        {suggestedChapter && (
+          <Button as="a" href={suggestedChapter.url} target="_blank" rel="noopener noreferrer"
+            rightIcon={ExternalLink} className="mt-3 h-auto min-h-10 wrap-anywhere py-2 text-left" onClick={() => recordChapter(suggestedChapter.number)}
+            onAuxClick={(event) => { if (event.button === 1) recordChapter(suggestedChapter.number); }}>
+            {suggestedChapter.number === savedChapter ? 'Resume' : 'Next'} · {unit} {suggestedChapter.number}
+            <span className="sr-only"> (opens on {suggestedChapter.provider} in a new tab)</span>
           </Button>
         )}
       </div>
