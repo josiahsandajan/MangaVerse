@@ -15,6 +15,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Follow or unfollow readers from their profiles. Open the follower or following count to see the readers in that list.
 - Open **Notifications** from the account menu to see your latest 30 new-follower notifications. Mark alerts as read individually or all at once.
 - Save a story to your library and return to the last chapter you recorded.
+- Search **My library** by title, alternate title, author, or genre. Filter by reading status and sort by recent activity, title, or author. Use **Back to Library** on a story to return to the same results.
 - Signed-in readers can pick up their latest in-progress title from Home. The story page offers the last opened chapter until you confirm it, then offers the next chapter when a direct link is available.
 - Create private reading lists from **My library → Reading lists** and add titles from their story pages.
 - Find recommendations in **My library** based on genres in your saved titles and reading lists.

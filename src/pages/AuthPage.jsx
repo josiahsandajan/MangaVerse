@@ -10,8 +10,11 @@ export default function AuthPage({ register = false }) {
   const { user, authenticate } = useAuth();
   const { state } = useLocation();
   const returnTo = state?.returnTo;
+  const returnSearch = returnTo === '/library' && typeof state?.returnSearch === 'string' && state.returnSearch.startsWith('?')
+    ? state.returnSearch
+    : '';
   const destination = typeof returnTo === 'string' && /^\/(library(?:\/lists(?:\/[1-9]\d{0,9})?)?|notifications|story\/[a-z0-9-]+|profile\/[A-Za-z0-9_]{3,24}|admin\/(moderation|stories\/(new|[a-z0-9-]+\/edit)))$/.test(returnTo)
-    ? returnTo
+    ? { pathname: returnTo, search: returnSearch }
     : '/browse';
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);

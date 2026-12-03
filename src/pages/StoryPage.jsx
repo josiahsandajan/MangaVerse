@@ -155,12 +155,15 @@ export default function StoryPage() {
   if (error?.status === 404) return <NotFoundPage />;
 
   const credit = CREATOR_CREDITS.get(story?.id);
-  const browseSearch = typeof state?.browseSearch === 'string' && state.browseSearch.startsWith('?') ? state.browseSearch : '';
+  const fromLibrary = typeof state?.librarySearch === 'string';
+  const returnSearch = fromLibrary ? state.librarySearch : state?.browseSearch;
+  const returnPath = fromLibrary ? '/library' : '/browse';
+  const returnLabel = fromLibrary ? 'Back to Library' : 'Back to Browse';
   return (
     <Container className="py-8 sm:py-12">
-      <Link to={{ pathname: '/browse', search: browseSearch }}
+      <Link to={{ pathname: returnPath, search: typeof returnSearch === 'string' && returnSearch.startsWith('?') ? returnSearch : '' }}
         className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-[var(--mv-accent-text)]">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Browse
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {returnLabel}
       </Link>
       {loading && <p role="status" className="mt-5">Loading story…</p>}
       {error && <div className="mt-5"><RequestError error={error} retry={retry} /></div>}

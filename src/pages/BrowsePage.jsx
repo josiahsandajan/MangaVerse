@@ -10,7 +10,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
 import { RequestError } from '../components/ui/RequestError';
 import { Select } from '../components/ui/Select';
-import { getOngoingStories, getReadableStories, getTrendingStories, matchesCatalogSearch } from '../data/catalog';
+import { compareStoryTitles, getOngoingStories, getReadableStories, getTrendingStories, matchesCatalogSearch } from '../data/catalog';
 import { FORMAT_LABELS } from '../data/mockStories';
 import { useApiData } from '../hooks/useApiData';
 
@@ -25,16 +25,10 @@ const COLLECTION_OPTIONS = [
 ];
 const FORMAT_OPTIONS = Object.entries(FORMAT_LABELS).map(([value, label]) => ({ value, label }));
 const PAGE_SIZE = 12;
-const titleCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-
-function compareTitles(a, b) {
-  return titleCollator.compare(a.title, b.title);
-}
-
 const ORDERS = new Map([
-  ['title-asc', { label: 'Title A–Z', compare: compareTitles }],
-  ['title-desc', { label: 'Title Z–A', compare: (a, b) => compareTitles(b, a) }],
-  ['chapters-desc', { label: 'Most chapters', compare: (a, b) => (b.chapters ?? -1) - (a.chapters ?? -1) || compareTitles(a, b) }],
+  ['title-asc', { label: 'Title A-Z', compare: compareStoryTitles }],
+  ['title-desc', { label: 'Title Z-A', compare: (a, b) => compareStoryTitles(b, a) }],
+  ['chapters-desc', { label: 'Most chapters', compare: (a, b) => (b.chapters ?? -1) - (a.chapters ?? -1) || compareStoryTitles(a, b) }],
 ]);
 const ORDER_OPTIONS = [
   { value: '', label: 'Catalog order' },
