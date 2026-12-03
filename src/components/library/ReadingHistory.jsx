@@ -1,5 +1,6 @@
 import { History } from '../ui/AsciiIcons';
 import { Link } from 'react-router-dom';
+import { getReadingUnit } from '../../data/chapterLinks';
 import { useApiData } from '../../hooks/useApiData';
 import { RequestError } from '../ui/RequestError';
 
@@ -11,7 +12,7 @@ export function ReadingHistory() {
   return (
     <section aria-labelledby="reading-history" className="mt-6 rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
       <h2 id="reading-history" className="flex items-center gap-2 text-xl font-bold">
-        <History className="size-5 text-[var(--mv-accent-text)]" aria-hidden="true" /> Reading history
+        <History className="size-5 text-[var(--mv-accent-text)]" aria-hidden="true" /> Recently opened
       </h2>
       {loading && <p role="status" className="mt-3 text-sm">Loading reading history.</p>}
       {error && <div className="mt-3"><RequestError error={error} retry={retry} /></div>}
@@ -26,7 +27,7 @@ export function ReadingHistory() {
                 <Link to={`/story/${encodeURIComponent(entry.storyId)}`} className="wrap-anywhere font-semibold text-[var(--mv-accent-text)] hover:underline">
                   {entry.title}
                 </Link>
-                <p className="text-[var(--mv-text-secondary)]">Chapter {entry.chapter}</p>
+                <p className="text-[var(--mv-text-secondary)]">{getReadingUnit(entry.format)} {entry.chapter}</p>
               </div>
               <time dateTime={entry.openedAt} className="text-xs text-[var(--mv-text-secondary)]">
                 {openedFormat.format(new Date(entry.openedAt))}

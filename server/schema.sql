@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS reading_progress (
   user_id INT UNSIGNED NOT NULL,
   story_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   chapter INT UNSIGNED NOT NULL DEFAULT 0,
+  confirmed_chapter INT UNSIGNED,
+  completed BOOLEAN,
   updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (user_id, story_id),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -147,4 +149,19 @@ CREATE TABLE IF NOT EXISTS discussion_comment_votes (
   PRIMARY KEY (comment_id, user_id),
   FOREIGN KEY (comment_id) REFERENCES discussion_comments(id) ON DELETE CASCADE,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS reader_reports (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  story_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  kind ENUM('comment', 'review', 'source') NOT NULL,
+  target_id INT UNSIGNED NOT NULL,
+  reason VARCHAR(24) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  resolved_at DATETIME(3),
+  UNIQUE KEY (user_id, story_id, kind, target_id),
+  INDEX (resolved_at, id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

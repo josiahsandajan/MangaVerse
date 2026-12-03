@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { BookOpen, ExternalLink } from '../ui/AsciiIcons';
 import { apiRequest } from '../../data/api';
-import { getLinkedChapters } from '../../data/chapterLinks';
+import { getLinkedChapters, getReadingUnit } from '../../data/chapterLinks';
 import { Button } from '../ui/Button';
+import { ReportControl } from './ReportControl';
 
 export function StoryReading({ story, trackProgress, savedChapter, onProgressRecorded }) {
   const chapters = getLinkedChapters(story.id, story.sources);
   const nextChapter = savedChapter > 0 ? chapters.find(({ number }) => number === savedChapter + 1) : null;
-  const unit = story.format === 'manhwa' ? 'Episode' : 'Chapter';
+  const unit = getReadingUnit(story.format);
   const unitLower = unit.toLowerCase();
   const [notice, setNotice] = useState('');
   const lastRequest = useRef(0);
@@ -19,7 +20,7 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
     try {
       await apiRequest(`/library/${encodeURIComponent(story.id)}/open`, { method: 'POST', body: { chapter } });
       onProgressRecorded();
-      if (request === lastRequest.current) setNotice(`${unit} ${chapter} recorded.`);
+      if (request === lastRequest.current) setNotice(`Recorded opening ${unitLower} ${chapter}.`);
     } catch {
       if (request === lastRequest.current) setNotice(`Could not record ${unitLower} ${chapter}. You can update your progress below.`);
     }
@@ -49,7 +50,7 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
       {chapters.length > 0 && (
         <div className="border-t border-[var(--mv-border)] px-5 pb-2 pt-4">
           <h3 className="text-sm font-semibold">{unit} links</h3>
-          {trackProgress && <p className="mt-1 text-xs text-[var(--mv-text-secondary)]">Opening a link here records it in your library.</p>}
+          {trackProgress && <p className="mt-1 text-xs text-[var(--mv-text-secondary)]">Opening a link saves your place. Use Your progress to confirm what you read.</p>}
           <ul className="mt-2 divide-y divide-[var(--mv-border)]">
             {chapters.map(({ number, title, provider, url }) => (
               <li key={url}>
@@ -72,12 +73,17 @@ export function StoryReading({ story, trackProgress, savedChapter, onProgressRec
       {story.sources.length > 0 && (
         <ul aria-label={`Provider ${unitLower} lists`}
           className="flex flex-wrap gap-2 border-t border-[var(--mv-border)] p-5">
-          {story.sources.map(({ provider, url }) => (
-            <li key={provider} className="min-w-0 max-w-full">
-              <Button as="a" href={url} target="_blank" rel="noopener noreferrer"
+          {story.sources.map((source) => (
+            <li key={source.provider} className="min-w-0 max-w-full">
+              <p className="mb-1 text-xs text-[var(--mv-text-secondary)]">
+                {story.id === 'mother-of-learning' && getLinkedChapters(story.id, [source]).length
+                  ? 'Full story available free' : `Free ${unitLower}s available`}
+              </p>
+              <Button as="a" href={source.url} target="_blank" rel="noopener noreferrer"
                 rightIcon={ExternalLink} variant="outline" size="lg" className="h-auto min-h-11 wrap-anywhere py-2 text-left">
-                Browse {unitLower}s on {provider}<span className="sr-only"> (opens in a new tab)</span>
+                Browse {unitLower}s on {source.provider}<span className="sr-only"> (opens in a new tab)</span>
               </Button>
+              {trackProgress && source.id && <ReportControl kind="source" storyId={story.id} targetId={source.id} />}
             </li>
           ))}
         </ul>

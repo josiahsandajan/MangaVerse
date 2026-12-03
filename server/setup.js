@@ -64,13 +64,19 @@ try {
   for (const statement of schema.split(';').map((sql) => sql.trim()).filter(Boolean)) {
     await database.query(statement);
   }
-  const [columns] = await database.query("SHOW COLUMNS FROM stories WHERE Field IN ('cover_url', 'alternate_titles')");
-  for (const [name, type] of [['cover_url', 'VARCHAR(1024)'], ['alternate_titles', 'JSON']]) {
-    if (columns.some(({ Field }) => Field === name)) continue;
-    try {
-      await database.query(`ALTER TABLE stories ADD COLUMN ${name} ${type}`);
-    } catch (error) {
-      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+  const catalogColumns = [
+    ['stories', [['cover_url', 'VARCHAR(1024)'], ['alternate_titles', 'JSON']]],
+    ['reading_progress', [['confirmed_chapter', 'INT UNSIGNED'], ['completed', 'BOOLEAN']]],
+  ];
+  for (const [table, fields] of catalogColumns) {
+    const [columns] = await database.query(`SHOW COLUMNS FROM ${table}`);
+    for (const [name, type] of fields) {
+      if (columns.some(({ Field }) => Field === name)) continue;
+      try {
+        await database.query(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+      } catch (error) {
+        if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+      }
     }
   }
   const stories = [...linkedStories, ...MOCK_STORIES];

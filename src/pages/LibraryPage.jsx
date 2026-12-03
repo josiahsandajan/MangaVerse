@@ -13,6 +13,8 @@ import { PageHeading } from '../components/ui/PageHeading';
 import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
+import { isReadingComplete } from '../data/catalog';
+import { getReadingUnit } from '../data/chapterLinks';
 import { useApiData } from '../hooks/useApiData';
 import { FORMAT_LABELS } from '../data/mockStories';
 
@@ -32,8 +34,13 @@ function LibraryShelf({ id, title, stories, onRemove, removing, showContinue = f
                 <h3 className="break-words text-sm font-semibold sm:text-base">{story.title}</h3>
                 <p className="mt-0.5 text-xs text-[var(--mv-text-secondary)]">{FORMAT_LABELS[story.format]}</p>
                 <p className="mt-1 text-sm font-medium text-[var(--mv-accent-text)]">
-                  {story.lastChapter ? `Last read: chapter ${story.lastChapter}` : 'No chapters read yet'}
+                  {story.lastChapter ? `Saved at ${getReadingUnit(story.format).toLowerCase()} ${story.lastChapter}` : 'No chapter or episode recorded'}
                 </p>
+                {story.confirmedChapter > 0 && (
+                  <p className="mt-1 text-xs text-[var(--mv-text-secondary)]">
+                    Last read: {getReadingUnit(story.format).toLowerCase()} {story.confirmedChapter}
+                  </p>
+                )}
               </div>
               <ArrowRight className="h-4 w-4 shrink-0 text-[var(--mv-accent-text)]" aria-hidden="true" />
             </Link>
@@ -102,11 +109,10 @@ function SignedInLibrary({ user, signOut }) {
   }
 
   const stories = (data?.stories ?? []).filter((story) => !removedIds.includes(story.id));
-  const isFinished = (story) => story.status === 'completed' && story.chapters > 0 &&
-    story.lastChapter >= story.chapters;
+  const isFinished = (story) => isReadingComplete(story, story.lastChapter, story.completed, story.confirmedChapter);
   const completedStories = stories.filter(isFinished);
   const readingStories = stories.filter((story) => story.lastChapter > 0 && !isFinished(story));
-  const savedStories = stories.filter((story) => story.lastChapter === 0);
+  const savedStories = stories.filter((story) => story.lastChapter === 0 && !isFinished(story));
   const initials = user.username.slice(0, 1).toUpperCase();
 
   return (

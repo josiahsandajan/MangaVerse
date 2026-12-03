@@ -13,6 +13,8 @@ import { Input } from '../components/ui/Input';
 import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
+import { isReadingComplete } from '../data/catalog';
+import { getReadingUnit } from '../data/chapterLinks';
 import { CREATOR_CREDITS } from '../data/creatorCredits';
 import { FORMAT_LABELS } from '../data/mockStories';
 import { useApiData } from '../hooks/useApiData';
@@ -25,12 +27,17 @@ const STORY_SECTIONS = [
   ['story-discussion', 'Discussion'],
 ];
 
-function ProgressForm({ story, initialChapter, onSave }) {
-  const [chapter, setChapter] = useState(initialChapter || '');
-  const [savedChapter, setSavedChapter] = useState(initialChapter);
-  const [pending, setPending] = useState(false);
-  const [saved, setSaved] = useState(false);
+function ProgressForm({ story, progress, onSave }) {
+  const [chapter, setChapter] = useState(progress.confirmedChapter || '');
+  const [confirmedChapter, setConfirmedChapter] = useState(progress.confirmedChapter);
+  const [savedChapter, setSavedChapter] = useState(progress.chapter);
+  const [completion, setCompletion] = useState(progress.completed);
+  const [pending, setPending] = useState(null);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState(null);
+  const completed = isReadingComplete(story, savedChapter, completion, confirmedChapter);
+  const unit = getReadingUnit(story.format).toLowerCase();
+  const path = `/library/${encodeURIComponent(story.id)}`;
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -38,36 +45,56 @@ function ProgressForm({ story, initialChapter, onSave }) {
   }
 
   async function saveChapter(value) {
-    setPending(true);
-    setSaved(false);
+    setPending(value === 0 ? 'later' : 'progress');
+    setNotice('');
     setError(null);
     try {
-      await apiRequest(`/library/${story.id}`, { method: 'PUT', body: { chapter: value } });
+      await apiRequest(path, { method: 'PUT', body: { chapter: value } });
       setSavedChapter(value);
-      setSaved(true);
+      setConfirmedChapter(value);
+      setNotice(value === 0 ? 'Saved for later.' : 'Progress saved.');
       onSave(value);
     } catch (requestError) {
       setError(requestError);
     } finally {
-      setPending(false);
+      setPending(null);
+    }
+  }
+
+  async function toggleCompletion() {
+    setPending('completion');
+    setNotice('');
+    setError(null);
+    try {
+      await apiRequest(`${path}/completion`, { method: 'PUT', body: { completed: !completed } });
+      setCompletion(!completed);
+      setSavedChapter((value) => value ?? 0);
+      setNotice(completed ? 'Completion cleared.' : 'Moved to Completed in your library.');
+    } catch (requestError) {
+      setError(requestError);
+    } finally {
+      setPending(null);
     }
   }
 
   return (
     <form className="mt-4 space-y-3" onSubmit={handleSubmit}>
-      <Input label="Last chapter read" type="number" min="1" max={story.chapters ?? 4294967295}
-        step="1" required value={chapter} disabled={pending}
-        onChange={(event) => { setChapter(event.target.value); setSaved(false); }} />
+      <Input label={`Last ${unit} you read`} type="number" min="1" max={story.chapters ?? 4294967295}
+        step="1" required value={chapter} disabled={Boolean(pending)}
+        onChange={(event) => { setChapter(event.target.value); setNotice(''); }} />
       {error && <RequestError error={error} />}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="outline" loading={pending}>Update progress</Button>
+        <Button type="submit" variant="outline" disabled={Boolean(pending)} loading={pending === 'progress'}>Update progress</Button>
         {savedChapter === null && (
-          <Button variant="ghost" disabled={pending} onClick={() => saveChapter(0)}>Save for later</Button>
+          <Button variant="ghost" disabled={Boolean(pending)} loading={pending === 'later'} onClick={() => saveChapter(0)}>Save for later</Button>
         )}
-        {saved && <p role="status" className="text-sm text-[var(--mv-success-text)]">
-          {savedChapter === 0 ? 'Saved for later.' : 'Progress saved.'}
-        </p>}
+        {(story.status === 'completed' || completed) && (
+          <Button variant="outline" disabled={Boolean(pending)} loading={pending === 'completion'} onClick={toggleCompletion}>
+            {completed ? 'Undo completion' : 'Mark complete'}
+          </Button>
+        )}
       </div>
+      <p role="status" className={notice ? 'text-sm text-[var(--mv-success-text)]' : 'sr-only'}>{notice}</p>
     </form>
   );
 }
@@ -97,7 +124,7 @@ function StoryReadingAndProgress({ story }) {
         ) : progress.error ? (
           <RequestError error={progress.error} retry={progress.retry} />
         ) : (
-          <ProgressForm story={story} initialChapter={progress.data.chapter} onSave={setManualChapter} />
+          <ProgressForm story={story} progress={progress.data} onSave={setManualChapter} />
         )}
       </section>
     </>

@@ -9,6 +9,7 @@ import { Button } from '../ui/Button';
 import { RequestError } from '../ui/RequestError';
 import { Select } from '../ui/Select';
 import { Textarea } from '../ui/Textarea';
+import { ReportControl } from './ReportControl';
 
 const RATINGS = [
   { value: '', label: 'Choose a rating' },
@@ -142,6 +143,7 @@ export function StoryReviews({ storyId }) {
                       <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{review.body}</p>
                     </details>
                   ) : <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">{review.body}</p>}
+                  {auth.user && auth.user.id !== review.userId && <ReportControl kind="review" storyId={storyId} targetId={review.userId} />}
                 </li>
               ))}
             </ul>

@@ -10,6 +10,10 @@ export function getReadableStories(stories) {
   return stories.filter((story) => story.readingProvider);
 }
 
+export function isReadingComplete(story, chapter, completed, confirmedChapter) {
+  return completed ?? (story.status === 'completed' && story.chapters > 0 && (confirmedChapter ?? chapter) >= story.chapters);
+}
+
 function normalizeSearch(value) {
   return value.normalize('NFKD').replace(/\p{Mark}/gu, '').replace(/[‘’]/g, "'").toLowerCase();
 }

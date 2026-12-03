@@ -1,4 +1,8 @@
 // Chapter metadata and links from the providers' own listings.
+export function getReadingUnit(format) {
+  return format === 'manhwa' ? 'Episode' : 'Chapter';
+}
+
 export const STARTER_READING_SOURCES = new Map([
   ['one-piece', ['MANGA Plus', 'https://mangaplus.shueisha.co.jp/titles/100020']],
   ['mother-of-learning', ['Royal Road', 'https://www.royalroad.com/fiction/21220/mother-of-learning']],

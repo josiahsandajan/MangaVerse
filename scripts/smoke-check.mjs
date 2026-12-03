@@ -5,13 +5,13 @@ import { createApp } from '../server/app.js';
 import { grantAdmin } from '../server/adminAccounts.js';
 import { createDatabase } from '../server/db.js';
 import { getLinkedChapters, STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
-import { matchesCatalogSearch } from '../src/data/catalog.js';
+import { isReadingComplete, matchesCatalogSearch } from '../src/data/catalog.js';
 
 const tables = [
   'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
   'reading_progress', 'reading_history', 'reading_lists', 'reading_list_items',
   'user_profiles', 'user_follows', 'follow_notifications',
-  'story_reviews', 'discussion_comments', 'discussion_comment_votes',
+  'story_reviews', 'discussion_comments', 'discussion_comment_votes', 'reader_reports',
 ];
 
 async function createFixtures(connection) {
@@ -117,7 +117,7 @@ async function runChecks(base, connection) {
   const chapterSource = { provider, sourceUrl, freeSource: true };
   const { id: chapterStoryId } = await request('/admin/stories', 201, {
     method: 'POST',
-    body: { ...story, title: 'Mother of Learning', format: 'web-novel', ...chapterSource },
+    body: { ...story, title: 'Mother of Learning', format: 'web-novel', status: 'completed', chapters: null, ...chapterSource },
   });
   const chapterPath = `/library/${chapterStoryId}`;
   const chapterSourcesPath = `/admin/stories/${chapterStoryId}/sources`;
@@ -136,6 +136,20 @@ async function runChecks(base, connection) {
   assert.equal((await request(chapterPath, 200)).chapter, 3, 'Reopening an older chapter must preserve progress.');
   const { entries } = await request('/library/history/recent', 200);
   assert.deepEqual(entries.map(({ chapter }) => chapter).sort(), [1, 3]);
+  assert.equal((await request(chapterPath, 200)).confirmedChapter, 0, 'Opening a link cannot confirm it was read.');
+  const knownTotal = { status: 'completed', chapters: 3 };
+  assert.equal(isReadingComplete(knownTotal, 3, null, 0), false);
+  assert.equal(isReadingComplete(knownTotal, 3, null, null), true, 'Older library records retain inferred completion.');
+  await request(chapterPath, 200, { method: 'PUT', body: { chapter: 1 } });
+  await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter: 3 } });
+  await request(`${chapterPath}/completion`, 204, { method: 'PUT', body: { completed: true } });
+  assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: true });
+  const completedStory = (await request('/library', 200)).stories.find((entry) => entry.id === chapterStoryId);
+  assert.equal(completedStory.completed, true);
+  assert.equal(completedStory.confirmedChapter, 1);
+  await request(`${chapterPath}/completion`, 204, { method: 'PUT', body: { completed: false } });
+  assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: false });
+  await request(`/library/${id}/completion`, 400, { method: 'PUT', body: { completed: true } });
 
   await request(`/library/${id}`, 200, { method: 'PUT', body: { chapter: 3 } });
   assert.equal((await request(`/library/${id}`, 200)).chapter, 3);
@@ -165,6 +179,12 @@ async function runChecks(base, connection) {
   const votePath = `${discussionPath}/${commentId}/vote`;
   await request(votePath, 403, { method: 'PUT' });
   await request('/admin/moderation', 403);
+  await request('/admin/moderation/reports', 403);
+  const sourceReport = { kind: 'source', storyId: chapterStoryId, targetId: chapterListing.id, reason: 'broken-link' };
+  await request('/reports', 400, { method: 'POST', body: { ...sourceReport, reason: 'spoiler' } });
+  await request('/reports', 404, { method: 'POST', body: { ...sourceReport, storyId: id } });
+  await request('/reports', 204, { method: 'POST', body: sourceReport });
+  await request('/reports', 204, { method: 'POST', body: sourceReport });
 
   const followPath = '/profiles/SmokeReader/follow';
   assert.equal((await request(followPath, 200, { method: 'PUT' })).isFollowing, true);
@@ -174,6 +194,12 @@ async function runChecks(base, connection) {
   await request('/auth/logout', 204, { method: 'POST' });
   await request('/auth/register', 201, {
     method: 'POST', body: { username: 'SecondFollower', email: 'follower@example.invalid', password: credentials.password },
+  });
+  await request('/reports', 204, {
+    method: 'POST', body: { kind: 'comment', storyId: chapterStoryId, targetId: commentId, reason: 'spoiler' },
+  });
+  await request('/reports', 204, {
+    method: 'POST', body: { kind: 'review', storyId: id, targetId: visitor.id, reason: 'spam' },
   });
   await request(followPath, 200, { method: 'PUT' });
   await request('/auth/logout', 204, { method: 'POST' });
@@ -222,6 +248,16 @@ async function runChecks(base, connection) {
   assert.equal(comments[0].containsSpoilers, true);
   const { entries: reviewQueue } = await request('/admin/moderation?type=reviews', 200);
   assert.equal(reviewQueue[0].userId, visitor.id);
+  const reportPath = '/admin/moderation/reports';
+  const { entries: reports } = await request(reportPath, 200);
+  assert.deepEqual(reports.map(({ kind, reason }) => [kind, reason]),
+    [['review', 'spam'], ['comment', 'spoiler'], ['source', 'broken-link']]);
+  assert.equal(reports[0].body, 'A spoiler review.');
+  assert.equal(reports[1].body, 'A chapter spoiler.');
+  assert.equal(reports[2].url, `${sourceUrl}/?ref=preview`);
+  assert.ok(reports.every((entry) => !Object.hasOwn(entry, 'userId')));
+  await request(`${reportPath}/${reports[0].id}`, 204, { method: 'PUT' });
+  assert.deepEqual((await request(reportPath, 200)).entries.map(({ id }) => id), reports.slice(1).map(({ id }) => id));
   await request(`/admin/moderation/comments/${commentId}`, 204, { method: 'DELETE' });
   assert.deepEqual(await request(discussionPath, 200), { comments: [], nextCursor: null });
   await request(`/admin/moderation/reviews/${id}/${visitor.id}`, 204, { method: 'DELETE' });

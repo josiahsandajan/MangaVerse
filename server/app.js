@@ -6,7 +6,7 @@ import { createAuth } from './auth.js';
 import { isReadingUrl, presentStory, readCatalog, STORY_COLUMNS } from './catalog.js';
 import { createReviews } from './reviews.js';
 import { createDiscussions } from './discussions.js';
-import { createModeration } from './moderation.js';
+import { createModeration, createReport } from './moderation.js';
 import { createStory, updateStory } from './adminCatalog.js';
 import { createProfiles } from './profiles.js';
 import { createNotifications } from './notifications.js';
@@ -52,6 +52,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use('/lists', createReadingLists(database, { requireUser, validStoryId }));
   api.get('/recommendations', requireUser, createRecommendations(database));
   api.use('/admin/moderation', createModeration(database, { requireAdmin, validStoryId }));
+  api.post('/reports', requireUser, createReport(database, validStoryId));
   api.use('/admin/stories/:id/sources', requireAdmin, createAdminSources(database, validStoryId));
   api.post('/admin/stories', requireAdmin, createStory(database, validStoryId));
   api.put('/admin/stories/:id', requireAdmin, updateStory(database, validStoryId));
@@ -76,7 +77,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
     );
     if (!story) return response.status(404).json({ error: 'Story not found.' });
     const [sources] = await database.execute(
-      'SELECT provider, url FROM reading_sources WHERE story_id = ? ORDER BY provider',
+      'SELECT id, provider, url FROM reading_sources WHERE story_id = ? ORDER BY provider',
       [id]
     );
     const [editions] = story.editionGroup ? await database.execute(
@@ -89,7 +90,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use('/library', requireUser);
   api.get('/library/history/recent', async (request, response) => {
     const [entries] = await database.execute(
-      `SELECT s.id AS storyId, s.title, h.chapter, h.opened_at AS openedAt
+      `SELECT s.id AS storyId, s.title, s.format, h.chapter, h.opened_at AS openedAt
        FROM reading_history AS h JOIN stories AS s ON s.id = h.story_id
        WHERE h.user_id = ? ORDER BY h.opened_at DESC, h.story_id, h.chapter DESC LIMIT 20`,
       [request.user.id]
@@ -111,7 +112,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
     await withTransaction(database, async (connection) => {
       const params = [request.user.id, id, chapter];
       await connection.execute(
-        `INSERT INTO reading_progress (user_id, story_id, chapter) VALUES (?, ?, ?)
+        `INSERT INTO reading_progress (user_id, story_id, chapter, confirmed_chapter) VALUES (?, ?, ?, 0)
          ON DUPLICATE KEY UPDATE chapter = GREATEST(chapter, ?), updated_at = CURRENT_TIMESTAMP(3)`,
         [...params, chapter]
       );
@@ -133,20 +134,47 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   });
   api.get('/library', async (request, response) => {
     const [rows] = await database.execute(
-      `SELECT ${STORY_COLUMNS}, p.chapter AS lastChapter, p.updated_at AS updatedAt
+      `SELECT ${STORY_COLUMNS}, p.chapter AS lastChapter, p.confirmed_chapter AS confirmedChapter,
+         p.completed, p.updated_at AS updatedAt
        FROM reading_progress AS p JOIN stories AS s ON s.id = p.story_id
        WHERE p.user_id = ? ORDER BY p.updated_at DESC, s.id`,
       [request.user.id]
     );
-    response.json({ stories: rows.map(presentStory) });
+    response.json({ stories: rows.map((row) => ({ ...presentStory(row), completed: row.completed === null ? null : Boolean(row.completed) })) });
   });
 
   api.get('/library/:id', async (request, response) => {
     const [[progress]] = await database.execute(
-      'SELECT chapter FROM reading_progress WHERE user_id = ? AND story_id = ?',
+      'SELECT chapter, confirmed_chapter AS confirmedChapter, completed FROM reading_progress WHERE user_id = ? AND story_id = ?',
       [request.user.id, request.params.id]
     );
-    response.json({ chapter: progress?.chapter ?? null });
+    response.json({
+      chapter: progress?.chapter ?? null,
+      confirmedChapter: progress?.confirmedChapter ?? null,
+      completed: progress?.completed == null ? null : Boolean(progress.completed),
+    });
+  });
+
+  api.put('/library/:id/completion', async (request, response) => {
+    const { id } = request.params;
+    const { completed } = request.body ?? {};
+    if (!validStoryId(id)) return response.status(404).json({ error: 'Story not found.' });
+    if (typeof completed !== 'boolean') return response.status(400).json({ error: 'Choose a valid completion status.' });
+    const [[story]] = await database.execute('SELECT status FROM stories WHERE id = ?', [id]);
+    if (!story) return response.status(404).json({ error: 'Story not found.' });
+    if (completed && story.status !== 'completed') {
+      return response.status(400).json({ error: 'Only finished series can be marked complete.' });
+    }
+    const params = [request.user.id, id];
+    if (completed) {
+      await database.execute(
+        `INSERT INTO reading_progress (user_id, story_id, completed) VALUES (?, ?, TRUE)
+         ON DUPLICATE KEY UPDATE completed = TRUE`, params
+      );
+    } else {
+      await database.execute('UPDATE reading_progress SET completed = FALSE WHERE user_id = ? AND story_id = ?', params);
+    }
+    response.status(204).end();
   });
 
   api.put('/library/:id', async (request, response) => {
@@ -161,9 +189,9 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
       return response.status(400).json({ error: `Enter a chapter from 0 to ${story.chapters}.` });
     }
     await database.execute(
-      `INSERT INTO reading_progress (user_id, story_id, chapter) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE chapter = ?, updated_at = CURRENT_TIMESTAMP(3)`,
-      [request.user.id, id, chapter, chapter]
+      `INSERT INTO reading_progress (user_id, story_id, chapter, confirmed_chapter) VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE chapter = ?, confirmed_chapter = ?, updated_at = CURRENT_TIMESTAMP(3)`,
+      [request.user.id, id, chapter, chapter, chapter, chapter]
     );
     response.json({ chapter });
   });

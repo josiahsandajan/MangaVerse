@@ -17,16 +17,17 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Save a story to your library and return to the last chapter you recorded.
 - Create private reading lists from **My library → Reading lists** and add titles from their story pages.
 - Find recommendations in **My library** based on genres in your saved titles and reading lists.
-- Open a direct chapter link while signed in to record it automatically. My library shows up to 20 recent chapter visits. Use the manual progress field for chapters you open on a provider's site.
+- Open a direct reading link while signed in to save your place. **Recently opened** shows the last 20 chapter or episode visits. Use **Your progress** to confirm the last chapter you read or mark a finished series complete, including titles with no chapter count.
 - Read public story reviews, or sign in to publish a rating and review with an optional spoiler warning.
 - Join general story discussions and discussions for chapters with direct reading links. Mark other readers' comments as helpful.
+- Report broken reading links or flag an unmarked spoiler, spam, or harassment. Admins review reports in **Moderation**, under **Reader reports**.
 - Switch between light and dark themes.
 
 The starter catalog includes 16 fictional examples and four titles with external sources. MangaVerse stores catalog metadata, links, and progress. The source sites serve the reading content.
 
 Open **Free reading links** on Home or Browse to find the linked titles. **Mother of Learning** is available in full on Royal Road. **One Piece** links to MANGA Plus. **Tower of God** and **Omniscient Reader** link to WEBTOON, with direct links for Episodes 1 and 2. Providers set free chapter availability. Run `npm run db:setup` to add new starter titles to an existing database.
 
-Admins can set **Cover image URL** under **Add a story** or **Edit story** using a direct HTTPS image link. Leave it blank to use the title's default cover. Add localized names or alternate spellings under **Alternate titles**, one per line. Run `npm run db:setup` on existing databases before starting this version to add the optional catalog fields.
+Admins can set **Cover image URL** under **Add a story** or **Edit story** using a direct HTTPS image link. Leave it blank to use the title's default cover. Add localized names or alternate spellings under **Alternate titles**, one per line. Run `npm run db:setup` on existing databases before starting this version to add new catalog, progress, and report fields.
 
 ## Run locally
 

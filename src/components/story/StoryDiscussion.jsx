@@ -3,13 +3,14 @@ import { MessagesSquare, ThumbsUp } from '../ui/AsciiIcons';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../data/api';
-import { getLinkedChapters } from '../../data/chapterLinks';
+import { getLinkedChapters, getReadingUnit } from '../../data/chapterLinks';
 import { useApiData } from '../../hooks/useApiData';
 import { AdminBadge } from '../ui/AdminBadge';
 import { Button } from '../ui/Button';
 import { RequestError } from '../ui/RequestError';
 import { Select } from '../ui/Select';
 import { Textarea } from '../ui/Textarea';
+import { ReportControl } from './ReportControl';
 
 function HelpfulVote({ comment, path, canVote }) {
   const [result, setResult] = useState(null);
@@ -147,6 +148,7 @@ function DiscussionThread({ storyId, chapter }) {
                   ) : <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">{comment.body}</p>}
                   <HelpfulVote comment={comment} path={path}
                     canVote={Boolean(auth.user && auth.user.id !== comment.userId)} />
+                  {auth.user && auth.user.id !== comment.userId && <ReportControl kind="comment" storyId={storyId} targetId={comment.id} />}
                 </li>
               ))}
             </ul>
@@ -169,6 +171,7 @@ export function StoryDiscussion({ story }) {
   const { user } = useAuth();
   const [chapter, setChapter] = useState('0');
   const chapters = getLinkedChapters(story.id, story.sources);
+  const unit = getReadingUnit(story.format);
   return (
     <section aria-labelledby="story-discussion" className="space-y-4 rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
       <h2 id="story-discussion" tabIndex={-1} className="flex scroll-mt-20 items-center gap-2 text-lg font-bold">
@@ -179,7 +182,7 @@ export function StoryDiscussion({ story }) {
         <Select label="Choose a discussion" value={chapter} onChange={(event) => setChapter(event.target.value)}
           options={[
             { value: '0', label: 'General discussion' },
-            ...chapters.map(({ number, title }) => ({ value: String(number), label: `Chapter ${number} · ${title}` })),
+            ...chapters.map(({ number, title }) => ({ value: String(number), label: title ? `${unit} ${number} · ${title}` : `${unit} ${number}` })),
           ]} />
       )}
       <DiscussionThread key={`${chapter}:${user?.id ?? 'guest'}`} storyId={story.id} chapter={chapter} />
