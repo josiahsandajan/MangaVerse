@@ -115,7 +115,7 @@ function StoryReadingAndProgress({ story }) {
         savedChapter={manualChapter ?? progress.data?.chapter} confirmedChapter={manualChapter ?? progress.data?.confirmedChapter}
         onProgressRecorded={refreshProgress} />
       <section aria-labelledby="reading-progress" className="border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
-        <h2 id="reading-progress" tabIndex={-1} className="scroll-mt-20 text-lg font-bold">Your progress</h2>
+        <h2 id="reading-progress" tabIndex={-1} className="text-lg font-bold">Your progress</h2>
         {auth.error ? <RequestError error={auth.error} retry={auth.retry} /> : auth.loading || progress.loading ? (
           <p role="status" className="mt-2 text-sm text-[var(--mv-text-secondary)]">Loading progress…</p>
         ) : !auth.user ? (

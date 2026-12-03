@@ -174,7 +174,7 @@ export function StoryDiscussion({ story }) {
   const unit = getReadingUnit(story.format);
   return (
     <section aria-labelledby="story-discussion" className="space-y-4 rounded-xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-5">
-      <h2 id="story-discussion" tabIndex={-1} className="flex scroll-mt-20 items-center gap-2 text-lg font-bold">
+      <h2 id="story-discussion" tabIndex={-1} className="flex items-center gap-2 text-lg font-bold">
         <MessagesSquare className="size-5 text-[var(--mv-accent-text)]" aria-hidden="true" />
         Discussion
       </h2>

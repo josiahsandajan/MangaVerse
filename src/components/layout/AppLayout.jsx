@@ -4,15 +4,20 @@ import { AppHeader } from './AppHeader';
 import { MobileNav } from './MobileNav';
 
 export function AppLayout() {
-  const [isMobileNavOpen, setMobileNavOpen] = useState(false);
-  const { pathname } = useLocation();
+  const [openPanel, setOpenPanel] = useState(null);
+  const { pathname, key } = useLocation();
+  const panel = openPanel?.locationKey === key ? openPanel.name : null;
   const previousPath = useRef(pathname);
   const mainRef = useRef(null);
 
   useEffect(() => {
+    setOpenPanel((current) => current?.locationKey === key ? current : null);
+  }, [key]);
+
+  useEffect(() => {
     const desktop = window.matchMedia('(min-width: 64rem)');
     function closeOnDesktop(event) {
-      if (event.matches) setMobileNavOpen(false);
+      if (event.matches) setOpenPanel((current) => current?.name === 'navigation' ? null : current);
     }
     desktop.addEventListener('change', closeOnDesktop);
     return () => desktop.removeEventListener('change', closeOnDesktop);
@@ -37,23 +42,18 @@ export function AppLayout() {
     }
   }, [pathname]);
 
-  function toggleMobileNav() {
-    setMobileNavOpen((isOpen) => !isOpen);
+  function showPanel(name) {
+    setOpenPanel(name ? { name, locationKey: key } : null);
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--mv-bg)]">
-      <AppHeader
-        isMobileNavOpen={isMobileNavOpen}
-        onToggleMobileNav={toggleMobileNav}
-      />
-      {isMobileNavOpen && <MobileNav isOpen onClose={() => setMobileNavOpen(false)} />}
-      {/* Main content area — aria-hidden when drawer is open to prevent background interaction */}
+      <AppHeader panel={panel} onPanelChange={showPanel} />
+      {panel === 'navigation' && <MobileNav onClose={() => showPanel(null)} />}
       <main
         id="main-content"
         ref={mainRef}
         tabIndex={-1}
-        aria-hidden={isMobileNavOpen || undefined}
         className="flex-1 outline-none"
       >
         <Outlet />

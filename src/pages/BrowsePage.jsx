@@ -159,7 +159,7 @@ export default function BrowsePage() {
         </div>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
           <div className="min-w-0">
-            <h2 id="browse-results" ref={resultsHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-bold text-[var(--mv-text-primary)]">
+            <h2 id="browse-results" ref={resultsHeading} tabIndex={-1} className="text-xl font-bold text-[var(--mv-text-primary)]">
               {query ? 'Search results' : collection?.title ?? 'All stories'}
             </h2>
             <p role="status" className="mt-1 wrap-anywhere text-sm text-[var(--mv-text-secondary)]">

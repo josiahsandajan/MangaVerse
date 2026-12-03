@@ -61,8 +61,13 @@
     font-family: var(--font-sans);
     background-color: var(--mv-bg);
     color: var(--mv-text-primary);
+    scroll-padding-block-start: 5rem;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  html:has(#mobile-nav[open]) {
+    overflow: hidden;
   }
 
   h1, h2, h3, h4, h5, h6 {

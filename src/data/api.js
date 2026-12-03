@@ -3,19 +3,31 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   if (method !== 'GET') headers['X-MangaVerse-Request'] = '1';
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal,
-    credentials: 'same-origin',
-  });
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+      credentials: 'same-origin',
+    });
+  } catch (error) {
+    if (signal?.aborted || error.name === 'AbortError') throw error;
+    throw new Error('Could not reach MangaVerse. Check your connection.', { cause: error });
+  }
   if (response.status === 204) return null;
   const payload = response.headers.get('content-type')?.includes('application/json')
-    ? await response.json()
+    ? await response.json().catch((error) => {
+      if (!(error instanceof SyntaxError)) throw error;
+      return null;
+    })
     : null;
   if (!response.ok || !payload) {
-    const error = new Error(payload?.error ?? 'MangaVerse could not load this request. Try again.');
+    const message = typeof payload?.error === 'string' && payload.error.trim()
+      ? payload.error
+      : 'MangaVerse could not load this request. Try again.';
+    const error = new Error(message);
     error.status = response.status;
     throw error;
   }

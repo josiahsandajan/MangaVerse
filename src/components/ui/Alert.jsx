@@ -36,7 +36,7 @@ export function Alert({ variant = 'info', title, children, className = '' }) {
       <div className="min-w-0 flex-1 text-sm">
         {title && <p className="font-semibold text-[var(--mv-text-primary)]">{title}</p>}
         {children && (
-          <div className="mt-0.5 text-[var(--mv-text-secondary)]">{children}</div>
+          <div className="mt-0.5 wrap-anywhere text-[var(--mv-text-secondary)]">{children}</div>
         )}
       </div>
     </div>

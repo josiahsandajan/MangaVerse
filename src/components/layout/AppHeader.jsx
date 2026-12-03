@@ -6,7 +6,7 @@ import { DesktopNav } from './DesktopNav';
 import { HeaderSearch } from './HeaderSearch';
 import { UserMenu } from './UserMenu';
 
-export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
+export function AppHeader({ panel, onPanelChange }) {
   const { pathname } = useLocation();
 
   return (
@@ -43,18 +43,19 @@ export function AppHeader({ isMobileNavOpen, onToggleMobileNav }) {
 
         {/* Header actions */}
         <div className="flex items-center gap-1">
-          <HeaderSearch key={pathname} />
+          <HeaderSearch key={pathname} open={panel === 'search'} onOpenChange={(open) => onPanelChange(open ? 'search' : null)} />
           <div className="hidden lg:block">
             <ThemeToggle />
           </div>
-          <UserMenu />
+          <UserMenu open={panel === 'account'} onOpenChange={(open) => onPanelChange(open ? 'account' : null)} />
 
           <Button
             size="sm"
             variant="outline"
-            onClick={onToggleMobileNav}
-            aria-expanded={isMobileNavOpen}
-            aria-controls={isMobileNavOpen ? 'mobile-nav' : undefined}
+            onClick={() => onPanelChange('navigation')}
+            aria-haspopup="dialog"
+            aria-expanded={panel === 'navigation'}
+            aria-controls={panel === 'navigation' ? 'mobile-nav' : undefined}
             className="mv-toolbar-action lg:hidden"
           >
             Menu
