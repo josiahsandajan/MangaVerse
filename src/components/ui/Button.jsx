@@ -10,7 +10,7 @@ const VARIANT_CLASSES = {
   ghost:
     'bg-transparent text-[var(--mv-text-secondary)] hover:text-[var(--mv-text-primary)] hover:bg-[var(--mv-surface-subtle)] border border-transparent',
   danger:
-    'bg-[var(--mv-error)] text-white hover:opacity-90 border border-transparent shadow-[var(--mv-shadow-xs)]',
+    'bg-[var(--mv-error)] text-white dark:text-[var(--mv-bg)] hover:opacity-90 border border-transparent shadow-[var(--mv-shadow-xs)]',
 };
 
 const SIZE_CLASSES = {

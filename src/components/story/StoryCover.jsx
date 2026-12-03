@@ -5,7 +5,9 @@ export function StoryCover({ story, className = '' }) {
       <span className="story-cover-placeholder">{initial?.toUpperCase()}</span>
       {story.coverUrl && (
         <img key={story.coverUrl} className="story-cover-image" src={story.coverUrl} alt="" loading="lazy"
-          decoding="async" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />
+          decoding="async" referrerPolicy="no-referrer"
+          onLoad={(event) => { event.currentTarget.dataset.loaded = 'true'; }}
+          onError={(event) => { event.currentTarget.hidden = true; }} />
       )}
     </div>
   );
