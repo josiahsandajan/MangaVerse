@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(254) NOT NULL UNIQUE,
   password_hash CHAR(60) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   role ENUM('reader', 'admin') NOT NULL DEFAULT 'reader',
+  email_verified_at DATETIME(3),
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -51,6 +52,20 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS account_email_codes (
+  user_id INT UNSIGNED NOT NULL,
+  purpose ENUM('recovery', 'password-change', 'email-verification') NOT NULL,
+  code_hash BINARY(32) NOT NULL,
+  salt BINARY(16) NOT NULL,
+  session_hash BINARY(32),
+  grant_hash BINARY(32),
+  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  requested_at DATETIME(3) NOT NULL,
+  expires_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (user_id, purpose),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS stories (
   id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
   title VARCHAR(180) NOT NULL,
@@ -91,6 +106,7 @@ CREATE TABLE IF NOT EXISTS reading_progress (
   chapter INT UNSIGNED NOT NULL DEFAULT 0,
   confirmed_chapter INT UNSIGNED,
   completed BOOLEAN,
+  shelf_override ENUM('on-hold', 'dropped'),
   updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (user_id, story_id),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -143,10 +159,12 @@ CREATE TABLE IF NOT EXISTS discussion_comments (
   story_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   chapter INT UNSIGNED NOT NULL,
   user_id INT UNSIGNED NOT NULL,
+  reply_to_id INT UNSIGNED,
   body VARCHAR(1000) NOT NULL,
   contains_spoilers BOOLEAN NOT NULL DEFAULT FALSE,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   INDEX (story_id, chapter, id),
+  CONSTRAINT fk_discussion_reply FOREIGN KEY (reply_to_id) REFERENCES discussion_comments(id) ON DELETE SET NULL,
   FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

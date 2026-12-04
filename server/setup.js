@@ -4,6 +4,10 @@ import { STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
 import { isReadingUrl } from './catalog.js';
 import { createDatabase, withTransaction } from './db.js';
 
+const args = process.argv.slice(2);
+const schemaOnly = args.length === 1 && args[0] === '--schema-only';
+if (args.length && !schemaOnly) throw new Error('Usage: node server/setup.js [--schema-only]');
+
 const linkedStories = [
   {
     id: 'one-piece',
@@ -58,17 +62,19 @@ const linkedStories = [
   },
 ];
 
-const database = createDatabase();
-try {
+async function migrateSchema(database) {
   const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8');
   for (const statement of schema.split(';').map((sql) => sql.trim()).filter(Boolean)) {
     await database.query(statement);
   }
-  const catalogColumns = [
+  const requiredColumns = [
+    ['users', [['email_verified_at', 'DATETIME(3)']]],
     ['stories', [['cover_url', 'VARCHAR(1024)'], ['alternate_titles', 'JSON']]],
-    ['reading_progress', [['confirmed_chapter', 'INT UNSIGNED'], ['completed', 'BOOLEAN']]],
+    ['reading_progress', [['confirmed_chapter', 'INT UNSIGNED'], ['completed', 'BOOLEAN'],
+      ['shelf_override', "ENUM('on-hold', 'dropped')"]]],
+    ['discussion_comments', [['reply_to_id', 'INT UNSIGNED']]],
   ];
-  for (const [table, fields] of catalogColumns) {
+  for (const [table, fields] of requiredColumns) {
     const [columns] = await database.query(`SHOW COLUMNS FROM ${table}`);
     for (const [name, type] of fields) {
       if (columns.some(({ Field }) => Field === name)) continue;
@@ -79,6 +85,19 @@ try {
       }
     }
   }
+  const [replyKeys] = await database.query(`SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS
+    WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'discussion_comments' AND CONSTRAINT_NAME = 'fk_discussion_reply'`);
+  if (!replyKeys.length) {
+    try {
+      await database.query(`ALTER TABLE discussion_comments ADD CONSTRAINT fk_discussion_reply
+        FOREIGN KEY (reply_to_id) REFERENCES discussion_comments(id) ON DELETE SET NULL`);
+    } catch (error) {
+      if (error.code !== 'ER_FK_DUP_NAME') throw error;
+    }
+  }
+}
+
+async function seedCatalog(database) {
   const stories = [...linkedStories, ...MOCK_STORIES];
   await withTransaction(database, async (connection) => {
     for (const [index, story] of stories.entries()) {
@@ -111,7 +130,13 @@ try {
         [JSON.stringify(alternateTitles), id]);
     }
   });
-  console.log('MangaVerse schema and starter catalog are ready.');
+}
+
+const database = createDatabase();
+try {
+  await migrateSchema(database);
+  if (!schemaOnly) await seedCatalog(database);
+  console.log(schemaOnly ? 'MangaVerse schema is ready. Catalog seeding skipped.' : 'MangaVerse schema and starter catalog are ready.');
 } finally {
   await database.end();
 }
