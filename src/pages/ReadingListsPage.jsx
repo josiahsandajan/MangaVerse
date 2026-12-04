@@ -9,6 +9,7 @@ import { PageHeading } from '../components/ui/PageHeading';
 import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
+import { downloadCsv } from '../data/csv';
 import { FORMAT_LABELS } from '../data/mockStories';
 import { useApiData } from '../hooks/useApiData';
 
@@ -71,6 +72,11 @@ function ListDetail({ listId }) {
   const [notice, setNotice] = useState('');
   const statusRef = useRef(null);
 
+  function downloadList() {
+    const rows = data.stories.map((story) => [data.list.name, story.title, story.author, FORMAT_LABELS[story.format]]);
+    downloadCsv(`mangaverse-list-${data.list.id}.csv`, ['List', 'Title', 'Author', 'Format'], rows);
+  }
+
   async function changeList({ method, story, name }) {
     if (pending) return;
     setPending(story?.id ?? method);
@@ -104,7 +110,10 @@ function ListDetail({ listId }) {
         <>
           <header className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="min-w-0 wrap-anywhere text-2xl font-bold">{data.list.name}</h2>
-            {!renaming && <div className="flex gap-2">
+            {!renaming && <div className="flex flex-wrap gap-2">
+              {data.stories.length > 0 && (
+                <Button size="sm" variant="outline" disabled={Boolean(pending)} onClick={downloadList}>Download list (CSV)</Button>
+              )}
               <Button size="sm" variant="outline" disabled={Boolean(pending)} onClick={() => setRenaming(true)}>Rename</Button>
               <Button size="sm" variant="ghost" disabled={Boolean(pending)} loading={pending === 'DELETE'} onClick={() => {
                 if (window.confirm(`Delete the list “${data.list.name}”?`)) changeList({ method: 'DELETE' });

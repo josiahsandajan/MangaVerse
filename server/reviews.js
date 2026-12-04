@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 const PAGE_SIZE = 10;
 const REVIEW_COLUMNS = `r.user_id AS userId, u.username, r.rating, r.body,
-  r.contains_spoilers AS containsSpoilers, r.updated_at AS updatedAt, (u.role = 'admin') AS isAdmin`;
+  r.contains_spoilers AS containsSpoilers, CONVERT_TZ(r.updated_at, @@session.time_zone, '+00:00') AS updatedAt, (u.role = 'admin') AS isAdmin`;
 
 function presentReview(row) {
   return { ...row, containsSpoilers: Boolean(row.containsSpoilers), isAdmin: Boolean(row.isAdmin) };

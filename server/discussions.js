@@ -49,7 +49,7 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
     const user = await readUser(request);
     const [rows] = await database.execute(
       `SELECT c.id, c.user_id AS userId, u.username, c.body, c.contains_spoilers AS containsSpoilers,
-        c.created_at AS createdAt, (u.role = 'admin') AS isAdmin
+        CONVERT_TZ(c.created_at, @@session.time_zone, '+00:00') AS createdAt, (u.role = 'admin') AS isAdmin
        FROM discussion_comments AS c JOIN users AS u ON u.id = c.user_id
        WHERE c.story_id = ? AND c.chapter = ? AND c.id < ? ORDER BY c.id DESC LIMIT ?`,
       [request.params.id, request.discussionChapter, before, PAGE_SIZE + 1]

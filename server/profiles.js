@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { withTransaction } from './db.js';
+import { utcTimestampSql, withTransaction } from './db.js';
 
 const FOLLOW_PAGE_SIZE = 20;
 
@@ -31,7 +31,7 @@ export function createProfiles(database, { readUser, requireUser }) {
       return response.status(404).json({ error: 'Profile not found.' });
     }
     const [[row]] = await database.execute(
-      `SELECT u.id, u.username, u.created_at AS joinedAt, p.bio, (u.role = 'admin') AS isAdmin
+      `SELECT u.id, u.username, ${utcTimestampSql('u.created_at')} AS joinedAt, p.bio, (u.role = 'admin') AS isAdmin
        FROM users AS u LEFT JOIN user_profiles AS p ON p.user_id = u.id WHERE u.username = ?`,
       [username]
     );

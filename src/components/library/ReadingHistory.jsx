@@ -1,19 +1,65 @@
+import { useEffect, useRef, useState } from 'react';
 import { History } from '../ui/AsciiIcons';
 import { Link } from 'react-router-dom';
+import { apiRequest } from '../../data/api';
 import { getReadingUnit } from '../../data/chapterLinks';
+import { downloadCsv } from '../../data/csv';
+import { FORMAT_LABELS } from '../../data/mockStories';
 import { useApiData } from '../../hooks/useApiData';
+import { Button } from '../ui/Button';
 import { RequestError } from '../ui/RequestError';
 
 const openedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export function ReadingHistory() {
+export function ReadingHistory({ readerId }) {
   const { data, error, loading, retry } = useApiData('/library/history/recent');
+  const activeDownload = useRef(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState(null);
+
+  useEffect(() => () => activeDownload.current?.abort(), []);
+
+  async function downloadHistory() {
+    if (activeDownload.current) return;
+    const controller = new AbortController();
+    activeDownload.current = controller;
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const entries = [];
+      let cursor = null;
+      do {
+        const query = cursor ? '?after=' + encodeURIComponent(cursor) : '';
+        const page = await apiRequest('/library/history/export' + query, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (page.readerId !== readerId) throw new Error('Your account changed. Reopen your library to download its history.');
+        entries.push(...page.entries);
+        cursor = page.nextCursor;
+      } while (cursor);
+      entries.sort((a, b) => b.openedAt.localeCompare(a.openedAt) || a.storyId.localeCompare(b.storyId) || b.chapter - a.chapter);
+      const rows = entries.map((entry) => [entry.title, FORMAT_LABELS[entry.format], getReadingUnit(entry.format), entry.chapter, entry.openedAt]);
+      downloadCsv('mangaverse-reading-history.csv', ['Title', 'Format', 'Unit', 'Number', 'Last opened (UTC)'], rows);
+    } catch (requestError) {
+      if (!controller.signal.aborted) setDownloadError(requestError);
+    } finally {
+      activeDownload.current = null;
+      if (!controller.signal.aborted) setDownloading(false);
+    }
+  }
 
   return (
     <section aria-labelledby="reading-history" className="mt-6 rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
-      <h2 id="reading-history" className="flex items-center gap-2 text-xl font-bold">
-        <History className="size-5 text-[var(--mv-accent-text)]" aria-hidden="true" /> Recently opened
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="reading-history" className="flex items-center gap-2 text-xl font-bold">
+          <History className="size-5 text-[var(--mv-accent-text)]" aria-hidden="true" /> Recently opened
+        </h2>
+        {data?.entries.length > 0 && (
+          <Button size="sm" variant="outline" loading={downloading} onClick={downloadHistory}>
+            {downloading ? 'Preparing download...' : 'Download full history (CSV)'}
+          </Button>
+        )}
+      </div>
+      {downloadError && <div className="mt-3"><RequestError error={downloadError} retry={downloadHistory} /></div>}
       {loading && <p role="status" className="mt-3 text-sm">Loading reading history.</p>}
       {error && <div className="mt-3"><RequestError error={error} retry={retry} /></div>}
       {data?.entries.length === 0 && (

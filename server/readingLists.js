@@ -40,7 +40,7 @@ export function createReadingLists(database, { requireUser, validStoryId }) {
 
   router.get('/:listId', async (request, response) => {
     const [stories] = await database.execute(
-      `SELECT s.id, s.title, s.format
+      `SELECT s.id, s.title, s.author, s.format
        FROM reading_list_items AS i JOIN stories AS s ON s.id = i.story_id
        WHERE i.list_id = ? ORDER BY i.added_at DESC, s.id`, [request.readingList.id]
     );

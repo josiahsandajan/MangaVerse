@@ -46,7 +46,7 @@ export function createModeration(database, { requireAdmin, validStoryId }) {
       return response.status(400).json({ error: 'Invalid report page.' });
     }
     const [rows] = await database.execute(
-      `SELECT p.id, p.story_id AS storyId, p.kind, p.target_id AS targetId, p.reason, p.created_at AS createdAt,
+      `SELECT p.id, p.story_id AS storyId, p.kind, p.target_id AS targetId, p.reason, CONVERT_TZ(p.created_at, @@session.time_zone, '+00:00') AS createdAt,
          s.title, COALESCE(c.body, r.body) AS body, rs.provider, rs.url
        FROM reader_reports AS p JOIN stories AS s ON s.id = p.story_id
        LEFT JOIN discussion_comments AS c ON p.kind = 'comment' AND c.id = p.target_id AND c.story_id = p.story_id
@@ -76,11 +76,11 @@ export function createModeration(database, { requireAdmin, validStoryId }) {
 
     const query = type === 'comments'
       ? `SELECT c.id, c.chapter, c.story_id AS storyId, s.title, u.username, c.body,
-          c.contains_spoilers AS containsSpoilers, c.created_at AS activityAt
+          c.contains_spoilers AS containsSpoilers, CONVERT_TZ(c.created_at, @@session.time_zone, '+00:00') AS activityAt
          FROM discussion_comments AS c JOIN stories AS s ON s.id = c.story_id JOIN users AS u ON u.id = c.user_id
          ORDER BY c.id DESC LIMIT ? OFFSET ?`
       : `SELECT r.user_id AS userId, r.story_id AS storyId, s.title, u.username, r.body, r.rating,
-          r.contains_spoilers AS containsSpoilers, r.updated_at AS activityAt
+          r.contains_spoilers AS containsSpoilers, CONVERT_TZ(r.updated_at, @@session.time_zone, '+00:00') AS activityAt
          FROM story_reviews AS r JOIN stories AS s ON s.id = r.story_id JOIN users AS u ON u.id = r.user_id
          ORDER BY r.updated_at DESC, r.user_id DESC, r.story_id LIMIT ? OFFSET ?`;
     const [rows] = await database.execute(query, [PAGE_SIZE + 1, (Number(page) - 1) * PAGE_SIZE]);

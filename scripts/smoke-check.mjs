@@ -6,6 +6,7 @@ import { grantAdmin } from '../server/adminAccounts.js';
 import { createDatabase } from '../server/db.js';
 import { getLinkedChapters, getResumeChapter, STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
 import { isReadingComplete, isReadingInProgress, matchesCatalogSearch } from '../src/data/catalog.js';
+import { createCsv } from '../src/data/csv.js';
 
 const tables = [
   'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
@@ -29,6 +30,11 @@ async function createFixtures(connection) {
 }
 
 async function runChecks(base, connection) {
+  assert.equal(createCsv(['Title', 'Place'], [['Café, "月"\nVol. 2', 3], [' =Title', null]]),
+    '\uFEFF"Title","Place"\r\n"Café, ""月""\nVol. 2","3"\r\n"\t =Title",""\r\n');
+  for (const text of ['+title', '-title', '@title', '\t=title', '\uFF1Dtitle']) {
+    assert.equal(createCsv(['Title'], [[text]]), '\uFEFF"Title"\r\n"\t' + text + '"\r\n');
+  }
   for (const storyId of ['tower-of-god', 'omniscient-reader']) {
     const [provider, listing] = STARTER_READING_SOURCES.get(storyId);
     const url = new URL(listing);
@@ -57,6 +63,7 @@ async function runChecks(base, connection) {
   await request('/health', 200);
   assert.deepEqual(await request('/stories', 200), { stories: [] });
   await request('/library', 401);
+  await request('/library/history/export', 401);
   await request('/notifications/unread-count', 401);
   await request('/notifications/1/read', 401, { method: 'PUT' });
   const credentials = { email: 'smoke@example.invalid', password: 'Smoke-only-test-password' };
@@ -134,7 +141,14 @@ async function runChecks(base, connection) {
     await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter } });
   }
   assert.equal((await request(chapterPath, 200)).chapter, 3, 'Reopening an older chapter must preserve progress.');
+  const localTime = '2026-01-02 00:15:16.789';
+  const expectedUtc = '2026-01-01T16:15:16.789Z';
+  await connection.execute('UPDATE reading_history SET opened_at = ? WHERE user_id = ? AND story_id = ? AND chapter = 1',
+    [localTime, user.id, chapterStoryId]);
   const { entries } = await request('/library/history/recent', 200);
+  assert.equal(entries.find((entry) => entry.chapter === 1).openedAt, expectedUtc);
+  const exportedHistory = await request('/library/history/export', 200);
+  assert.equal(exportedHistory.entries.find((entry) => entry.chapter === 1).openedAt, expectedUtc);
   assert.deepEqual(entries.map(({ chapter }) => chapter).sort(), [1, 3]);
   assert.equal((await request(chapterPath, 200)).confirmedChapter, 0, 'Opening a link cannot confirm it was read.');
   const knownTotal = { status: 'completed', chapters: 3 };
@@ -173,7 +187,24 @@ async function runChecks(base, connection) {
   const { list } = await request('/lists', 201, { method: 'POST', body: { name: 'Weekend reads' } });
   const listPath = `/lists/${list.id}`;
   await request(`${listPath}/stories/${id}`, 204, { method: 'PUT' });
-  assert.deepEqual((await request(listPath, 200)).stories.map((entry) => entry.id), [id]);
+  assert.deepEqual((await request(listPath, 200)).stories, [{ id, title: story.title, author: story.author, format: story.format }]);
+
+  const olderHistory = Array.from({ length: 500 }, (_, i) => [user.id, chapterStoryId, i + 100]);
+  olderHistory.push([user.id, id, 1]);
+  await connection.query('INSERT INTO reading_history (user_id, story_id, chapter) VALUES ?', [olderHistory]);
+  assert.equal((await request('/library/history/recent', 200)).entries.length, 20);
+  await request('/library/history/export?after=invalid', 400);
+  const firstHistoryPage = await request('/library/history/export', 200);
+  assert.equal(firstHistoryPage.readerId, user.id);
+  assert.ok(firstHistoryPage.nextCursor);
+  // Reopening a chapter must not move it to a different export page.
+  await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter: 1 } });
+  const lastHistoryPage = await request('/library/history/export?after=' + encodeURIComponent(firstHistoryPage.nextCursor), 200);
+  assert.equal(lastHistoryPage.nextCursor, null);
+  const historyKeys = [...firstHistoryPage.entries, ...lastHistoryPage.entries].map((entry) => entry.storyId + ':' + entry.chapter);
+  const expectedKeys = [...olderHistory, ...[1, 2, 3].map((chapter) => [user.id, chapterStoryId, chapter])]
+    .map(([, storyId, chapter]) => storyId + ':' + chapter);
+  assert.deepEqual(historyKeys.sort(), expectedKeys.sort());
   await request('/auth/logout', 204, { method: 'POST' });
   const visitorCredentials = { email: 'visitor@example.invalid', password: credentials.password };
   const { user: visitor } = await request('/auth/register', 201, {
@@ -181,6 +212,8 @@ async function runChecks(base, connection) {
   });
   assert.equal((await request(`/library/${id}`, 200)).chapter, null);
   assert.deepEqual((await request('/library/history/recent', 200)).entries, []);
+  assert.deepEqual(await request('/library/history/export', 200), { readerId: visitor.id, entries: [], nextCursor: null });
+  assert.deepEqual((await request('/library/history/export?after=' + encodeURIComponent(firstHistoryPage.nextCursor), 200)).entries, []);
   await request(listPath, 404);
   await request(listPath, 404, { method: 'PATCH', body: { name: 'Another name' } });
   await request(listPath, 404, { method: 'DELETE' });
@@ -195,6 +228,8 @@ async function runChecks(base, connection) {
   const { id: commentId } = await request(discussionPath, 201, {
     method: 'POST', body: { body: 'A chapter spoiler.', containsSpoilers: true },
   });
+  await connection.execute('UPDATE discussion_comments SET created_at = ? WHERE id = ?', [localTime, commentId]);
+  assert.equal((await request(discussionPath, 200)).comments[0].createdAt, expectedUtc);
   const votePath = `${discussionPath}/${commentId}/vote`;
   await request(votePath, 403, { method: 'PUT' });
   await request('/admin/moderation', 403);
@@ -322,6 +357,7 @@ let connection;
 let server;
 try {
   connection = await pool.getConnection();
+  await connection.query("SET SESSION time_zone = '+08:00'");
   await createFixtures(connection);
   const database = {
     query: connection.query.bind(connection),

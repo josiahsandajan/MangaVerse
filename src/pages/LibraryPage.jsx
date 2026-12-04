@@ -18,6 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
 import { compareStoryTitles, isReadingComplete, matchesCatalogSearch } from '../data/catalog';
 import { getReadingUnit } from '../data/chapterLinks';
+import { downloadCsv } from '../data/csv';
 import { useApiData } from '../hooks/useApiData';
 import { FORMAT_LABELS } from '../data/mockStories';
 
@@ -107,6 +108,15 @@ function LibraryTitles({ stories, onRemove, removing }) {
     updateParams({ q: '', status: '' });
   }
 
+  function downloadTitles() {
+    const rows = visible.map(({ story, shelf }) => [
+      story.title, story.author, FORMAT_LABELS[story.format], SHELF_LABELS[shelf], getReadingUnit(story.format),
+      story.lastChapter || '', (story.confirmedChapter ?? story.lastChapter) || '', story.updatedAt,
+    ]);
+    downloadCsv(query || activeShelf ? 'mangaverse-filtered-titles.csv' : 'mangaverse-saved-titles.csv',
+      ['Title', 'Author', 'Format', 'Reading status', 'Unit', 'Saved place', 'Last read', 'Last updated (UTC)'], rows);
+  }
+
   return (
     <section aria-labelledby="library-titles" className="space-y-3 sm:space-y-4">
       <h2 id="library-titles" className="text-xl font-bold">Saved titles</h2>
@@ -137,7 +147,14 @@ function LibraryTitles({ stories, onRemove, removing }) {
         <p role="status" className="min-w-0 wrap-anywhere text-sm text-[var(--mv-text-secondary)]">
           {visible.length} {visible.length === 1 ? 'title' : 'titles'}{query && ` for “${query}”`}
         </p>
-        {(query || activeShelf) && <Button size="sm" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
+        <div className="flex flex-wrap gap-2">
+          {(query || activeShelf) && <Button size="sm" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
+          {visible.length > 0 && (
+            <Button size="sm" variant="outline" onClick={downloadTitles}>
+              {query || activeShelf ? 'Download filtered titles (CSV)' : 'Download saved titles (CSV)'}
+            </Button>
+          )}
+        </div>
       </div>
       {visible.length > 0 ? (
         <ul className="grid gap-3 md:grid-cols-2">
@@ -224,7 +241,7 @@ function SignedInLibrary({ user, signOut }) {
           description="Open a story and save it to your library to start tracking progress."
           action={<Button as={Link} to="/browse">Browse stories</Button>} />
       )}
-      <ReadingHistory />
+      <ReadingHistory readerId={user.id} />
       <ReadingRecommendations key={removedIds.length} />
     </>
   );

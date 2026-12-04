@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { utcTimestampSql } from './db.js';
 
 export function createNotifications(database, requireUser) {
   const router = Router();
@@ -19,7 +20,7 @@ export function createNotifications(database, requireUser) {
     const userId = request.user.id;
     const [[notifications], unreadCount] = await Promise.all([
       database.execute(
-        `SELECT n.id, u.username, n.created_at AS createdAt, (n.read_at IS NOT NULL) AS isRead
+        `SELECT n.id, u.username, ${utcTimestampSql('n.created_at')} AS createdAt, (n.read_at IS NOT NULL) AS isRead
          FROM follow_notifications AS n JOIN users AS u ON u.id = n.actor_id
          WHERE n.recipient_id = ? ORDER BY n.id DESC LIMIT 30`,
         [userId]

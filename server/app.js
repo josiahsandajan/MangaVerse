@@ -13,11 +13,14 @@ import { createNotifications } from './notifications.js';
 import { createReadingLists } from './readingLists.js';
 import { createRecommendations } from './recommendations.js';
 import { createAdminSources } from './adminSources.js';
-import { withTransaction } from './db.js';
+import { utcTimestampSql, withTransaction } from './db.js';
 import { getLinkedChapters } from '../src/data/chapterLinks.js';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const validStoryId = (id) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && id.length <= 80;
+const historySelect = `SELECT s.id AS storyId, s.title, s.format, h.chapter, ${utcTimestampSql('h.opened_at')} AS openedAt
+  FROM reading_history AS h JOIN stories AS s ON s.id = h.story_id WHERE h.user_id = ?`;
+const historyExportPageSize = 500;
 
 export function createApp(database, { publicOrigin, trustProxy, authLimit, staticDir = dist } = {}) {
   const app = express();
@@ -90,12 +93,32 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use('/library', requireUser);
   api.get('/library/history/recent', async (request, response) => {
     const [entries] = await database.execute(
-      `SELECT s.id AS storyId, s.title, s.format, h.chapter, h.opened_at AS openedAt
-       FROM reading_history AS h JOIN stories AS s ON s.id = h.story_id
-       WHERE h.user_id = ? ORDER BY h.opened_at DESC, h.story_id, h.chapter DESC LIMIT 20`,
+      `${historySelect} ORDER BY h.opened_at DESC, h.story_id, h.chapter DESC LIMIT 20`,
       [request.user.id]
     );
     response.json({ entries });
+  });
+  api.get('/library/history/export', async (request, response) => {
+    const after = request.query.after;
+    let storyId = '';
+    let chapter = 0;
+    if (after !== undefined) {
+      const match = typeof after === 'string' && /^([a-z0-9-]{1,80}):([1-9]\d{0,9})$/.exec(after);
+      if (!match || !validStoryId(match[1]) || Number(match[2]) > 4294967295) {
+        return response.status(400).json({ error: 'Invalid reading history page.' });
+      }
+      storyId = match[1];
+      chapter = Number(match[2]);
+    }
+    // A chapter can be reopened during export. Its primary key stays in the same position.
+    const [rows] = await database.execute(
+      `${historySelect} AND (h.story_id, h.chapter) > (?, ?) ORDER BY h.story_id, h.chapter LIMIT ?`,
+      [request.user.id, storyId, chapter, historyExportPageSize + 1]
+    );
+    const entries = rows.slice(0, historyExportPageSize);
+    const last = entries.at(-1);
+    const nextCursor = rows.length > historyExportPageSize ? `${last.storyId}:${last.chapter}` : null;
+    response.json({ readerId: request.user.id, entries, nextCursor });
   });
   api.post('/library/:id/open', async (request, response) => {
     const { id } = request.params;
@@ -136,7 +159,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.get('/library', async (request, response) => {
     const [rows] = await database.execute(
       `SELECT ${STORY_COLUMNS}, p.chapter AS lastChapter, p.confirmed_chapter AS confirmedChapter,
-         p.completed, p.updated_at AS updatedAt
+         p.completed, ${utcTimestampSql('p.updated_at')} AS updatedAt
        FROM reading_progress AS p JOIN stories AS s ON s.id = p.story_id
        WHERE p.user_id = ? ORDER BY p.updated_at DESC, s.id`,
       [request.user.id]
