@@ -39,7 +39,7 @@ Use Node.js 22.12+ and MySQL 8.0+. Create a MySQL database and a dedicated accou
 
 ```powershell
 npm ci
-Copy-Item .env.example .env
+if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 # Fill in DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD in .env.
 npm run db:setup
 ```
@@ -69,6 +69,8 @@ Import the GitHub repository into Vercel and leave the root directory at the rep
 2. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in Vercel for each deployment environment that needs database access. Enable `DB_SSL=true` when the host uses TLS with a trusted certificate. Use a separate database or schema for Preview when testing writes.
 3. Set `NODE_ENV=production` and `NODEJS_HELPERS=0` for Preview and Production. This enables production session cookies and lets Express handle the raw request body. Keep database credentials in server-side environment variables.
 4. Deploy a Preview from `feat/discovery`. Open `/api/health` and a direct story URL, then test sign-in and a saved progress update before releasing to the production domain.
+
+Run `npm run test:release -- https://your-preview.vercel.app` against the actual Preview URL. The read-only check verifies the catalog, a linked story, built assets, direct page loads, and guest access to the private library. For a protected Preview, set the project's automation bypass secret in the terminal environment as `VERCEL_AUTOMATION_BYPASS_SECRET` and append `--protected`. To run the same check locally, build the app, start the Express server, then run `npm run test:release`.
 
 ### Standalone Node.js host
 
