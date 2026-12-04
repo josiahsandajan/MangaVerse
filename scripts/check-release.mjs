@@ -42,7 +42,7 @@ async function checkRelease() {
   assert.ok(story.sources.some(({ url }) => url.startsWith('https://')), 'The linked story has no HTTPS reading source.');
   console.log(`Catalog and database passed (${stories.length} titles).`);
 
-  for (const path of ['/', '/browse', storyPath, '/library']) {
+  for (const path of ['/', '/browse', storyPath, '/library', '/login', '/forgot-password', '/reset-password', '/settings']) {
     const html = await (await get(path, 200, /^text\/html\b/i)).text();
     assert.ok(html.includes('id="root"'), `${path} did not serve the MangaVerse app.`);
     const script = html.match(/<script\b[^>]*\bsrc="(\/assets\/[^"]+\.js)"/i)?.[1];
