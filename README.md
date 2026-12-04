@@ -63,6 +63,10 @@ For a browser demo:
 
 ### Vercel
 
+For TiDB Cloud Starter, connect the existing TiDB instance to the Vercel project with the TiDB Cloud Marketplace integration. Use the General connection settings and add them to Preview. MangaVerse can read `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, and `TIDB_DATABASE` directly and uses verified TLS. If using these variables, leave the `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` fields unset in Preview.
+
+For initial TiDB setup, save the same five `TIDB_*` values in a local, Git-ignored `.env.preview` file. Use the full username shown by the provider, including its prefix. Make sure the target database already exists, then run `node --env-file=.env.preview server/setup.js` from the project root. This creates tables and seeds the starter catalog. Existing local reader accounts and reading activity stay in your local database. Follow steps 3 and 4 below after setup. Use the hosted MySQL steps 1 and 2 if configuring the project with `DB_*` variables.
+
 Import the GitHub repository into Vercel and leave the root directory at the repository root. `vercel.json` builds the Vite frontend and keeps `/api/*` on the same domain through the Express function. Direct links such as `/browse` and `/story/one-piece` load the React app.
 
 1. Create a hosted MySQL 8.0+ database reachable from Vercel. Run `npm run db:setup` against that database using its database operator credentials before testing the preview.
