@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../data/api';
 
-export function useApiData(path) {
+export function useApiData(path, { keepDataWhileLoading = false } = {}) {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -21,7 +21,7 @@ export function useApiData(path) {
 
   const current = result?.path === path && result?.attempt === attempt ? result : null;
   return {
-    data: current?.data,
+    data: !current && keepDataWhileLoading && result?.path === path ? result.data : current?.data,
     error: current?.error,
     loading: Boolean(path && !current),
     retry: () => setAttempt((value) => value + 1),

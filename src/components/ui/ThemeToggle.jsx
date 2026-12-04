@@ -1,17 +1,17 @@
 import { useTheme } from '../../context/ThemeContext';
-import { Button } from './Button';
+import { Select } from './Select';
+
+const OPTIONS = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+];
 
 export function ThemeToggle({ className = '' }) {
-  const { isDark, toggleTheme } = useTheme();
+  const { preference, setPreference } = useTheme();
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={toggleTheme}
-      className={className}
-    >
-      {isDark ? 'Light mode' : 'Dark mode'}
-    </Button>
+    <Select className={className} aria-label="Theme" options={OPTIONS}
+      value={preference} onChange={(event) => setPreference(event.target.value)} />
   );
 }

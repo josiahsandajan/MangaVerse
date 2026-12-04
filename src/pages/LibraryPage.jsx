@@ -52,7 +52,7 @@ function LibraryStory({ story, shelf, navigationState, onRemove, removing }) {
         <div className="min-w-0 flex-1 wrap-anywhere">
           <h3 className="text-sm font-semibold sm:text-base">{story.title}</h3>
           <p className="mt-0.5 text-xs text-[var(--mv-text-secondary)]">{FORMAT_LABELS[story.format]} · {story.author}</p>
-          {story.lastChapter > 0 && (
+          {story.lastChapter > 0 && story.lastChapter !== confirmed && (
             <p className="mt-1 text-sm font-medium text-[var(--mv-accent-text)]">Saved at {unit} {story.lastChapter}</p>
           )}
           {confirmed > 0 && (
