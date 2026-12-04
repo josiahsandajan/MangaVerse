@@ -61,6 +61,8 @@ async function runChecks(base, connection) {
   }
 
   await request('/health', 200);
+  const unmarkedMutation = await fetch(`${base}/api/auth/logout`, { method: 'POST', signal: AbortSignal.timeout(10000) });
+  assert.equal(unmarkedMutation.status, 403);
   assert.deepEqual(await request('/stories', 200), { stories: [] });
   await request('/library', 401);
   await request('/library/history/export', 401);
@@ -72,6 +74,7 @@ async function runChecks(base, connection) {
     method: 'POST', body: { username: 'SmokeReader', ...credentials },
   });
   assert.equal(user.role, 'reader');
+  await request('/auth/register', 409, { method: 'POST', body: { username: 'SmokeReader', ...credentials } });
   await request('/auth/logout', 204, { method: 'POST' });
   assert.equal((await request('/auth/session', 200)).user, null);
   await request('/auth/login', 200, { method: 'POST', body: credentials });
@@ -366,6 +369,27 @@ async function runChecks(base, connection) {
   console.log('Passed public profile connections, pagination, and validation checks.');
 }
 
+async function checkUnavailableDatabase() {
+  const database = {
+    async query() { throw Object.assign(new Error('Test-only connection details'), { code: 'TEST_DB_UNAVAILABLE' }); },
+  };
+  const server = createApp(database, { staticDir: null }).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/health`, { signal: AbortSignal.timeout(10000) });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), {
+      status: 'unavailable',
+      error: 'The catalog database is temporarily unavailable.',
+    });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  console.log('Passed unavailable database readiness response check.');
+}
+
+await checkUnavailableDatabase();
 const pool = createDatabase();
 let connection;
 let server;

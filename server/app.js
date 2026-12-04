@@ -63,8 +63,13 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   api.use('/stories/:id/discussions/:chapter', createDiscussions(database, { readUser, requireUser, validStoryId }));
 
   api.get('/health', async (_request, response) => {
-    await database.query('SELECT 1 FROM stories LIMIT 1');
-    response.json({ status: 'ok' });
+    try {
+      await database.query('SELECT 1 FROM stories LIMIT 1');
+      response.json({ status: 'ok' });
+    } catch (error) {
+      console.error('MangaVerse database readiness check failed:', error.code ?? error.name);
+      response.status(503).json({ status: 'unavailable', error: 'The catalog database is temporarily unavailable.' });
+    }
   });
 
   api.get('/stories', async (_request, response) => {
