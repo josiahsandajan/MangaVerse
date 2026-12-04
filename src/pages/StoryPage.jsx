@@ -11,9 +11,10 @@ import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
 import { Input } from '../components/ui/Input';
 import { RequestError } from '../components/ui/RequestError';
+import { Select } from '../components/ui/Select';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
-import { isReadingComplete } from '../data/catalog';
+import { getLibraryShelf, isReadingComplete, LIBRARY_SHELVES } from '../data/catalog';
 import { getLinkedChapters, getReadingUnit, getResumeChapter } from '../data/chapterLinks';
 import { CREATOR_CREDITS } from '../data/creatorCredits';
 import { FORMAT_LABELS } from '../data/mockStories';
@@ -26,15 +27,21 @@ const STORY_SECTIONS = [
   ['story-reviews', 'Reviews'],
   ['story-discussion', 'Discussion'],
 ];
+const SHELF_OPTIONS = [
+  { value: '', label: 'Based on progress' },
+  { value: 'on-hold', label: LIBRARY_SHELVES['on-hold'] },
+  { value: 'dropped', label: LIBRARY_SHELVES.dropped },
+];
 
 function ProgressForm({ story, progress, onSave }) {
   const [draftChapter, setDraftChapter] = useState(null);
   const [pending, setPending] = useState(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState(null);
-  const { chapter: savedChapter, confirmedChapter, completed: completion } = progress;
+  const { chapter: savedChapter, confirmedChapter, completed: completion, shelfOverride } = progress;
   const chapter = draftChapter ?? ((confirmedChapter ?? savedChapter) || '');
   const completed = isReadingComplete(story, savedChapter, completion, confirmedChapter);
+  const shelf = getLibraryShelf({ ...story, lastChapter: savedChapter, confirmedChapter, completed: completion, shelfOverride });
   const unit = getReadingUnit(story.format).toLowerCase();
   const path = `/library/${encodeURIComponent(story.id)}`;
 
@@ -65,8 +72,23 @@ function ProgressForm({ story, progress, onSave }) {
     setError(null);
     try {
       await apiRequest(`${path}/completion`, { method: 'PUT', body: { completed: !completed } });
-      onSave({ completed: !completed, chapter: savedChapter ?? 0 });
+      onSave({ completed: !completed, chapter: savedChapter ?? 0, shelfOverride: completed ? shelfOverride : null });
       setNotice(completed ? 'Completion cleared.' : 'Moved to Completed in your library.');
+    } catch (requestError) {
+      setError(requestError);
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function changeShelf(value) {
+    setPending('shelf');
+    setNotice('');
+    setError(null);
+    try {
+      const update = await apiRequest(`${path}/shelf`, { method: 'PUT', body: { shelfOverride: value || null } });
+      onSave(update);
+      setNotice('Library status updated.');
     } catch (requestError) {
       setError(requestError);
     } finally {
@@ -91,6 +113,11 @@ function ProgressForm({ story, progress, onSave }) {
           </Button>
         )}
       </div>
+      {savedChapter !== null && (
+        <Select label="Library status" options={SHELF_OPTIONS} disabled={Boolean(pending)} value={shelfOverride ?? ''}
+          onChange={(event) => changeShelf(event.target.value)}
+          helperText={`Current status: ${LIBRARY_SHELVES[shelf]}. Changing status keeps your place.`} />
+      )}
       <p role="status" className={notice ? 'text-sm text-[var(--mv-success-text)]' : 'sr-only'}>{notice}</p>
     </form>
   );

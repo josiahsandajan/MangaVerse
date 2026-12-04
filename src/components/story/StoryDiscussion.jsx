@@ -59,6 +59,8 @@ function DiscussionThread({ storyId, chapter }) {
   const [pending, setPending] = useState(null);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState('');
+  const [replyTarget, setReplyTarget] = useState(null);
+  const editorRef = useRef(null);
   const statusRef = useRef(null);
   const cursor = pages.at(-1);
   const thread = useApiData(cursor ? `${path}?before=${cursor}` : path);
@@ -72,11 +74,12 @@ function DiscussionThread({ storyId, chapter }) {
         const fields = new FormData(form);
         await apiRequest(path, {
           method,
-          body: { body: fields.get('comment'), containsSpoilers: fields.has('spoilers') },
+          body: { body: fields.get('comment'), containsSpoilers: fields.has('spoilers'), replyTo: replyTarget?.id ?? null },
         });
         form.reset();
         setPages([null]);
-        setNotice('Comment posted.');
+        setNotice(replyTarget ? 'Reply posted.' : 'Comment posted.');
+        setReplyTarget(null);
       } else {
         await apiRequest(`${path}/${commentId}`, { method });
         setNotice('Comment removed.');
@@ -97,14 +100,23 @@ function DiscussionThread({ storyId, chapter }) {
           event.preventDefault();
           changeComment('POST', null, event.currentTarget);
         }}>
-          <Textarea label="Your comment" name="comment" rows={3} required maxLength={1000}
+          {replyTarget && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--mv-accent)] pl-3 text-sm">
+              <p role="status">Replying to {replyTarget.username}</p>
+              <Button size="sm" variant="ghost" disabled={pending !== null} onClick={() => {
+                setReplyTarget(null);
+                editorRef.current?.focus();
+              }}>Cancel reply</Button>
+            </div>
+          )}
+          <Textarea ref={editorRef} label={replyTarget ? 'Your reply' : 'Your comment'} name="comment" rows={3} required maxLength={1000}
             disabled={pending !== null} helperText="Comments are public. Maximum 1,000 characters." />
           <label className="flex min-h-10 items-center gap-2 text-sm">
             <input type="checkbox" name="spoilers" disabled={pending !== null}
               className="size-4 accent-[var(--mv-accent)]" />
             This comment contains spoilers
           </label>
-          <Button type="submit" loading={pending === 'post'} disabled={pending !== null}>Post comment</Button>
+          <Button type="submit" loading={pending === 'post'} disabled={pending !== null}>{replyTarget ? 'Post reply' : 'Post comment'}</Button>
         </form>
       ) : !auth.loading && (
         <Button as={Link} to="/login" state={{ returnTo: `/story/${storyId}` }} variant="outline">
@@ -140,6 +152,9 @@ function DiscussionThread({ storyId, chapter }) {
                       </Button>
                     )}
                   </div>
+                  {comment.replyToUsername && (
+                    <p className="text-xs text-[var(--mv-text-secondary)]">Reply to {comment.replyToUsername}</p>
+                  )}
                   {comment.containsSpoilers ? (
                     <details className="rounded-lg bg-[var(--mv-surface-subtle)] p-3 text-sm">
                       <summary className="cursor-pointer font-semibold">Show comment with spoilers</summary>
@@ -148,6 +163,14 @@ function DiscussionThread({ storyId, chapter }) {
                   ) : <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">{comment.body}</p>}
                   <HelpfulVote comment={comment} path={path}
                     canVote={Boolean(auth.user && auth.user.id !== comment.userId)} />
+                  {auth.user && (
+                    <Button size="sm" variant="ghost" disabled={pending !== null}
+                      aria-label={`Reply to ${comment.username}`} onClick={() => {
+                        setReplyTarget({ id: comment.id, username: comment.username });
+                        setError(null);
+                        editorRef.current?.focus();
+                      }}>Reply</Button>
+                  )}
                   {auth.user && auth.user.id !== comment.userId && <ReportControl kind="comment" storyId={storyId} targetId={comment.id} />}
                 </li>
               ))}

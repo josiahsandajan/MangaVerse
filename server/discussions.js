@@ -49,7 +49,8 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
     const user = await readUser(request);
     const [rows] = await database.execute(
       `SELECT c.id, c.user_id AS userId, u.username, c.body, c.contains_spoilers AS containsSpoilers,
-        CONVERT_TZ(c.created_at, @@session.time_zone, '+00:00') AS createdAt, (u.role = 'admin') AS isAdmin
+        CONVERT_TZ(c.created_at, @@session.time_zone, '+00:00') AS createdAt, (u.role = 'admin') AS isAdmin,
+        c.reply_to_id AS replyTo
        FROM discussion_comments AS c JOIN users AS u ON u.id = c.user_id
        WHERE c.story_id = ? AND c.chapter = ? AND c.id < ? ORDER BY c.id DESC LIMIT ?`,
       [request.params.id, request.discussionChapter, before, PAGE_SIZE + 1]
@@ -65,8 +66,16 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
       [user?.id ?? null, ...commentIds]
     );
     const votesByComment = new Map(votes.map((vote) => [vote.commentId, vote]));
+    const parentIds = [...new Set(page.map(({ replyTo }) => replyTo).filter(Boolean))];
+    const [parents] = parentIds.length ? await database.execute(
+      `SELECT c.id, u.username FROM discussion_comments AS c JOIN users AS u ON u.id = c.user_id
+       WHERE c.story_id = ? AND c.chapter = ? AND c.id IN (${parentIds.map(() => '?').join(', ')})`,
+      [request.params.id, request.discussionChapter, ...parentIds]
+    ) : [[]];
+    const parentAuthors = new Map(parents.map(({ id, username }) => [id, username]));
     const comments = page.map((row) => ({
       ...row, containsSpoilers: Boolean(row.containsSpoilers),
+      replyToUsername: parentAuthors.get(row.replyTo) ?? null,
       helpfulCount: votesByComment.get(row.id)?.helpfulCount ?? 0,
       viewerVoted: Boolean(votesByComment.get(row.id)?.viewerVoted),
       isAdmin: Boolean(row.isAdmin),
@@ -108,16 +117,32 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
   router.route('/:commentId/vote').put(requireUser, changeVote).delete(requireUser, changeVote);
 
   router.post('/', requireUser, limitPosts, async (request, response) => {
-    const { body, containsSpoilers } = request.body ?? {};
+    const { body, containsSpoilers, replyTo = null } = request.body ?? {};
     const text = typeof body === 'string' ? body.trim() : '';
     if (!text || text.length > 1000 || typeof containsSpoilers !== 'boolean') {
       return response.status(400).json({ error: 'Write a comment of 1 to 1,000 characters.' });
     }
-    const [result] = await database.execute(
-      'INSERT INTO discussion_comments (story_id, chapter, user_id, body, contains_spoilers) VALUES (?, ?, ?, ?, ?)',
-      [request.params.id, request.discussionChapter, request.user.id, text, containsSpoilers]
-    );
-    response.status(201).json({ id: result.insertId });
+    if (replyTo !== null && (!Number.isInteger(replyTo) || replyTo < 1 || replyTo > MAX_ID)) {
+      return response.status(400).json({ error: 'Choose a valid comment to reply to.' });
+    }
+    const { id } = request.params;
+    const chapter = request.discussionChapter;
+    const commentId = await withTransaction(database, async (connection) => {
+      if (replyTo !== null) {
+        const [[parent]] = await connection.execute(
+          'SELECT id FROM discussion_comments WHERE id = ? AND story_id = ? AND chapter = ? FOR UPDATE',
+          [replyTo, id, chapter]
+        );
+        if (!parent) return null;
+      }
+      const [result] = await connection.execute(
+        'INSERT INTO discussion_comments (story_id, chapter, user_id, body, contains_spoilers, reply_to_id) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, chapter, request.user.id, text, containsSpoilers, replyTo]
+      );
+      return result.insertId;
+    });
+    if (commentId === null) return response.status(404).json({ error: 'That comment is no longer available in this discussion.' });
+    response.status(201).json({ id: commentId });
   });
 
   router.delete('/:commentId', requireUser, async (request, response) => {

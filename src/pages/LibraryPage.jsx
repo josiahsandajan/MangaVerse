@@ -16,13 +16,12 @@ import { RequestError } from '../components/ui/RequestError';
 import { Select } from '../components/ui/Select';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../data/api';
-import { compareStoryTitles, isReadingComplete, matchesCatalogSearch } from '../data/catalog';
+import { compareStoryTitles, getLibraryShelf, LIBRARY_SHELVES as SHELF_LABELS, matchesCatalogSearch } from '../data/catalog';
 import { getReadingUnit } from '../data/chapterLinks';
 import { downloadCsv } from '../data/csv';
 import { useApiData } from '../hooks/useApiData';
 import { FORMAT_LABELS } from '../data/mockStories';
 
-const SHELF_LABELS = { reading: 'In progress', later: 'Read later', completed: 'Completed' };
 const SHELF_OPTIONS = [['', 'All titles'], ...Object.entries(SHELF_LABELS)];
 const ORDERS = new Map([
   ['title', { label: 'Title A-Z', compare: compareStoryTitles }],
@@ -32,11 +31,6 @@ const SORT_OPTIONS = [
   { value: '', label: 'Recent activity' },
   ...Array.from(ORDERS, ([value, { label }]) => ({ value, label })),
 ];
-
-function getShelf(story) {
-  if (isReadingComplete(story, story.lastChapter, story.completed, story.confirmedChapter)) return 'completed';
-  return story.lastChapter > 0 ? 'reading' : 'later';
-}
 
 function LibraryStory({ story, shelf, navigationState, onRemove, removing }) {
   const storyPath = `/story/${encodeURIComponent(story.id)}`;
@@ -68,6 +62,10 @@ function LibraryStory({ story, shelf, navigationState, onRemove, removing }) {
             state={navigationState} size="sm" variant="outline"
             aria-label={`${action} ${story.title}`}>{action}</Button>
         )}
+        {(shelf === 'on-hold' || shelf === 'dropped') && (
+          <Button as={Link} to={`${storyPath}#reading-progress`} state={navigationState} size="sm" variant="outline"
+            aria-label={`Change status for ${story.title}`}>Change status</Button>
+        )}
         <Button size="sm" variant="ghost" className="ml-auto" disabled={Boolean(removing)} loading={removing === story.id}
           aria-label={`Remove ${story.title} from library`} onClick={() => onRemove(story)}>Remove</Button>
       </div>
@@ -85,7 +83,7 @@ function LibraryTitles({ stories, onRemove, removing }) {
   const requestedOrder = searchParams.get('order');
   const order = ORDERS.get(requestedOrder);
 
-  const entries = stories.map((story) => ({ story, shelf: getShelf(story) }));
+  const entries = stories.map((story) => ({ story, shelf: getLibraryShelf(story) }));
   const visible = entries.filter(({ story, shelf }) => (!activeShelf || shelf === activeShelf) && matchesCatalogSearch(story, query));
   if (order) visible.sort((a, b) => order.compare(a.story, b.story));
 
@@ -120,7 +118,7 @@ function LibraryTitles({ stories, onRemove, removing }) {
   return (
     <section aria-labelledby="library-titles" className="space-y-3 sm:space-y-4">
       <h2 id="library-titles" className="text-xl font-bold">Saved titles</h2>
-      <div role="group" aria-label="Filter by reading status" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="group" aria-label="Filter by reading status" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {SHELF_OPTIONS.map(([value, label]) => (
           <Button key={value} aria-pressed={activeShelf === value} variant={activeShelf === value ? 'primary' : 'outline'}
             className="h-auto min-h-11 justify-between px-3 py-2 text-left" onClick={() => updateParams({ status: value })}>

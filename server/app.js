@@ -171,7 +171,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, sendR
   api.get('/library', async (request, response) => {
     const [rows] = await database.execute(
       `SELECT ${STORY_COLUMNS}, p.chapter AS lastChapter, p.confirmed_chapter AS confirmedChapter,
-         p.completed, ${utcTimestampSql('p.updated_at')} AS updatedAt
+         p.completed, p.shelf_override AS shelfOverride, ${utcTimestampSql('p.updated_at')} AS updatedAt
        FROM reading_progress AS p JOIN stories AS s ON s.id = p.story_id
        WHERE p.user_id = ? ORDER BY p.updated_at DESC, s.id`,
       [request.user.id]
@@ -189,14 +189,34 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, sendR
 
   api.get('/library/:id', async (request, response) => {
     const [[progress]] = await database.execute(
-      'SELECT chapter, confirmed_chapter AS confirmedChapter, completed FROM reading_progress WHERE user_id = ? AND story_id = ?',
+      `SELECT chapter, confirmed_chapter AS confirmedChapter, completed, shelf_override AS shelfOverride
+       FROM reading_progress WHERE user_id = ? AND story_id = ?`,
       [request.user.id, request.params.id]
     );
     response.json({
       chapter: progress?.chapter ?? null,
       confirmedChapter: progress?.confirmedChapter ?? null,
       completed: progress?.completed == null ? null : Boolean(progress.completed),
+      shelfOverride: progress?.shelfOverride ?? null,
     });
+  });
+
+  api.put('/library/:id/shelf', async (request, response) => {
+    const { id } = request.params;
+    const { shelfOverride } = request.body ?? {};
+    if (!validStoryId(id)) return response.status(404).json({ error: 'Story not found.' });
+    if (![null, 'on-hold', 'dropped'].includes(shelfOverride)) {
+      return response.status(400).json({ error: 'Choose a valid library status.' });
+    }
+    const params = [request.user.id, id];
+    const [result] = await database.execute(
+      'UPDATE reading_progress SET shelf_override = ? WHERE user_id = ? AND story_id = ?', [shelfOverride, ...params]
+    );
+    if (!result.affectedRows) {
+      const [[saved]] = await database.execute('SELECT story_id FROM reading_progress WHERE user_id = ? AND story_id = ?', params);
+      if (!saved) return response.status(404).json({ error: 'Save this story to your library first.' });
+    }
+    response.json({ shelfOverride });
   });
 
   api.put('/library/:id/completion', async (request, response) => {
@@ -213,7 +233,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, sendR
     if (completed) {
       await database.execute(
         `INSERT INTO reading_progress (user_id, story_id, completed) VALUES (?, ?, TRUE)
-         ON DUPLICATE KEY UPDATE completed = TRUE`, params
+         ON DUPLICATE KEY UPDATE completed = TRUE, shelf_override = NULL`, params
       );
     } else {
       await database.execute('UPDATE reading_progress SET completed = FALSE WHERE user_id = ? AND story_id = ?', params);

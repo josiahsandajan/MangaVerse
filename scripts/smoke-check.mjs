@@ -23,7 +23,7 @@ async function createFixtures(connection) {
     assert.ok(ddl, `Missing schema for ${table}.`);
     // These tables shadow the real ones for this connection and disappear at disconnect.
     const temporary = ddl.replace('CREATE TABLE IF NOT EXISTS', 'CREATE TEMPORARY TABLE')
-      .split(/\r?\n/).filter((line) => !line.trimStart().startsWith('FOREIGN KEY')).join('\n')
+      .split(/\r?\n/).filter((line) => !/^\s*(?:CONSTRAINT\s+\w+\s+)?FOREIGN KEY/.test(line)).join('\n')
       .replace(/,\s*\) ENGINE=/, '\n) ENGINE=');
     await connection.query(temporary);
   }
@@ -202,18 +202,31 @@ async function runChecks(base, connection, resetEmails) {
     [user.id, chapterStoryId]
   );
   await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter: 2 } });
-  assert.deepEqual(await request(chapterPath, 200), { chapter: 2, confirmedChapter: 1, completed: null });
+  assert.deepEqual(await request(chapterPath, 200), { chapter: 2, confirmedChapter: 1, completed: null, shelfOverride: null });
   await request(chapterPath, 200, { method: 'PUT', body: { chapter: 1 } });
   await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter: 3 } });
   await request(`${chapterPath}/completion`, 204, { method: 'PUT', body: { completed: true } });
-  assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: true });
+  assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: true, shelfOverride: null });
   const completedStory = (await request('/library', 200)).stories.find((entry) => entry.id === chapterStoryId);
   assert.equal(completedStory.completed, true);
   assert.equal(completedStory.confirmedChapter, 1);
   assert.equal(completedStory.readingProvider, provider);
   assert.equal(isReadingInProgress(completedStory), false);
   await request(`${chapterPath}/completion`, 204, { method: 'PUT', body: { completed: false } });
-  assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: false });
+  assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: false, shelfOverride: null });
+  const changeShelf = (path, shelfOverride, status = 200) => request(`${path}/shelf`, status, { method: 'PUT', body: { shelfOverride } });
+  await changeShelf('/library/unsaved-test', 'on-hold', 404);
+  await changeShelf(chapterPath, 'unknown', 400);
+  for (const shelfOverride of ['on-hold', 'dropped']) {
+    assert.deepEqual(await changeShelf(chapterPath, shelfOverride), { shelfOverride });
+    assert.deepEqual(await request(chapterPath, 200), { chapter: 3, confirmedChapter: 1, completed: false, shelfOverride });
+    const entry = (await request('/library', 200)).stories.find((story) => story.id === chapterStoryId);
+    assert.equal(entry.shelfOverride, shelfOverride);
+    assert.equal(isReadingInProgress(entry), false);
+  }
+  await changeShelf(chapterPath, null);
+  const resumed = (await request('/library', 200)).stories.find((story) => story.id === chapterStoryId);
+  assert.equal(isReadingInProgress(resumed), true);
   assert.equal((await request('/library', 200)).stories.find(isReadingInProgress).id, chapterStoryId);
   await request(`/library/${id}/completion`, 400, { method: 'PUT', body: { completed: true } });
 
@@ -292,7 +305,7 @@ async function runChecks(base, connection, resetEmails) {
   const followPath = '/profiles/SmokeReader/follow';
   assert.equal((await request(followPath, 200, { method: 'PUT' })).isFollowing, true);
   await request(followPath, 200, { method: 'PUT' });
-  assert.deepEqual(await request('/notifications', 200), { notifications: [], unreadCount: 0 });
+  assert.deepEqual(await request('/notifications', 200), { notifications: [], unreadCount: 0, nextCursor: null });
   assert.deepEqual(await request('/notifications/unread-count', 200), { unreadCount: 0 });
   await request('/auth/logout', 204, { method: 'POST' });
   await request('/auth/register', 201, {
@@ -399,6 +412,39 @@ async function runChecks(base, connection, resetEmails) {
   await request(`${followers}?after=bad%20cursor`, 400);
   await request('/profiles/UnknownReader/connections/followers', 404);
   console.log('Passed public profile connections, pagination, and validation checks.');
+
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  const postComment = (path, body, status) => request(path, status, { method: 'POST', body });
+  const { id: parentId } = await postComment(discussionPath, { body: 'Parent comment', containsSpoilers: true }, 201);
+  const reply = { body: 'Reply text', containsSpoilers: false, replyTo: parentId };
+  await postComment(`/stories/${chapterStoryId}/discussions/0`, reply, 404);
+  const { id: replyId } = await postComment(discussionPath, reply, 201);
+  const savedReply = (await request(discussionPath, 200)).comments.find(({ id }) => id === replyId);
+  assert.equal(savedReply.replyTo, parentId);
+  assert.equal(savedReply.replyToUsername, 'SmokeReader');
+  assert.equal(savedReply.containsSpoilers, false);
+  console.log('Passed direct replies, same-discussion validation, and reply context.');
+
+  for (let index = 0; index < 31; index += 1) {
+    const username = `InboxReader${index}`;
+    const [actor] = await connection.execute('INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)',
+      [username, `${username}@example.invalid`, 'fixture-only']);
+    await connection.execute('INSERT INTO follow_notifications (recipient_id, actor_id) VALUES (?, ?)', [user.id, actor.insertId]);
+  }
+  await request('/notifications?before=0', 400);
+  const newest = await request('/notifications', 200);
+  assert.equal(newest.notifications.length, 30);
+  assert.equal(newest.nextCursor, newest.notifications.at(-1).id);
+  const olderPath = `/notifications?before=${newest.nextCursor}`;
+  const older = await request(olderPath, 200);
+  assert.ok(older.notifications.every(({ id }) => id < newest.nextCursor));
+  assert.equal(older.nextCursor, null);
+  const oldestUnread = older.notifications.find(({ isRead }) => !isRead);
+  assert.ok(oldestUnread);
+  await request(`/notifications/${oldestUnread.id}/read`, 204, { method: 'PUT' });
+  assert.equal((await request(olderPath, 200)).unreadCount, newest.unreadCount - 1);
+  await request('/auth/logout', 204, { method: 'POST' });
+  console.log('Passed notification history pagination and individual marking on an older page.');
 
   const forgot = (email) => request('/auth/forgot-password', 202, { method: 'POST', body: { email } });
   const reset = (token, expectedStatus) => request('/auth/reset-password', expectedStatus, {

@@ -15,7 +15,17 @@ export function isReadingComplete(story, chapter, completed, confirmedChapter) {
 }
 
 export function isReadingInProgress(story) {
-  return story.lastChapter > 0 && !isReadingComplete(story, story.lastChapter, story.completed, story.confirmedChapter);
+  return getLibraryShelf(story) === 'reading';
+}
+
+export const LIBRARY_SHELVES = {
+  reading: 'In progress', later: 'Read later', completed: 'Completed', 'on-hold': 'On hold', dropped: 'Dropped',
+};
+
+export function getLibraryShelf(story) {
+  if (story.shelfOverride) return story.shelfOverride;
+  if (isReadingComplete(story, story.lastChapter, story.completed, story.confirmedChapter)) return 'completed';
+  return story.lastChapter > 0 ? 'reading' : 'later';
 }
 
 const titleCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });

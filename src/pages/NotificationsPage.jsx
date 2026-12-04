@@ -15,7 +15,11 @@ import { refreshUnreadNotifications } from '../hooks/useUnreadNotifications';
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function NotificationInbox() {
-  const { data, loading, error, retry } = useApiData('/notifications');
+  const [cursors, setCursors] = useState([]);
+  const page = cursors.length + 1;
+  const cursor = cursors.at(-1);
+  const path = cursor ? `/notifications?before=${cursor}` : '/notifications';
+  const { data, loading, error, retry } = useApiData(path, { keepDataWhileLoading: true });
   const [marking, setMarking] = useState(null);
   const [markError, setMarkError] = useState(null);
 
@@ -34,21 +38,21 @@ function NotificationInbox() {
     }
   }
 
-  if (loading) return <p role="status" className="text-sm">Loading notifications.</p>;
-  if (error) return <RequestError error={error} retry={retry} />;
-  if (data.notifications.length === 0) {
+  if (data?.notifications.length === 0 && page === 1) {
     return <EmptyState icon={Bell} title="No notifications yet" description="New followers will appear here." />;
   }
 
   return (
-    <section aria-label="Recent notifications" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label="Notification inbox" className="space-y-4" aria-busy={loading}>
+      {loading && <p role="status" className="text-sm">Loading notifications.</p>}
+      {error && <RequestError error={error} retry={retry} />}
+      {data && <div className="flex flex-wrap items-center justify-between gap-3">
         <p role="status" className="text-sm text-[var(--mv-text-secondary)]">{data.unreadCount} unread</p>
         <Button size="sm" variant="outline" leftIcon={CheckCheck} loading={marking === 'all'}
-          disabled={marking !== null || !data.unreadCount} onClick={() => markRead()}>Mark all as read</Button>
-      </div>
+          disabled={loading || marking !== null || !data.unreadCount} onClick={() => markRead()}>Mark all as read</Button>
+      </div>}
       {markError && <RequestError error={markError} />}
-      <ul className="divide-y divide-[var(--mv-border)] rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)]">
+      {data?.notifications.length > 0 && <ul className="divide-y divide-[var(--mv-border)] rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)]">
         {data.notifications.map(({ id, username, isRead, createdAt }) => (
           <li key={id} className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--mv-accent-soft)] text-[var(--mv-accent-text)]">
@@ -66,13 +70,22 @@ function NotificationInbox() {
                 {dateFormat.format(new Date(createdAt))}
               </time>
               {!isRead && (
-                <Button size="sm" variant="outline" loading={marking === id} disabled={marking !== null}
+                <Button size="sm" variant="outline" loading={marking === id} disabled={loading || marking !== null}
                   aria-label={`Mark notification from ${username} as read`} onClick={() => markRead(id)}>Mark as read</Button>
               )}
             </div>
           </li>
         ))}
-      </ul>
+      </ul>}
+      {(cursors.length > 0 || data?.nextCursor) && (
+        <nav aria-label="Notification pages" className="flex flex-wrap items-center gap-3">
+          <Button size="sm" variant="outline" disabled={page === 1 || loading || marking !== null}
+            onClick={() => setCursors((previous) => previous.slice(0, -1))}>Newer</Button>
+          <span role="status" className="text-sm text-[var(--mv-text-secondary)]">Page {page}</span>
+          <Button size="sm" variant="outline" disabled={!data?.nextCursor || loading || marking !== null}
+            onClick={() => setCursors((previous) => [...previous, data.nextCursor])}>Older</Button>
+        </nav>
+      )}
     </section>
   );
 }
