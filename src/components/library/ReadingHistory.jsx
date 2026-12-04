@@ -16,6 +16,28 @@ export function ReadingHistory({ readerId }) {
   const activeDownload = useRef(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState(null);
+  const heading = useRef(null);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState(null);
+  const [notice, setNotice] = useState('');
+
+  async function clearHistory() {
+    if (!window.confirm('Clear your entire reading history, including older entries? Your saved titles, lists, and chapter progress will stay in your library.')) return;
+    setClearing(true);
+    setClearError(null);
+    setNotice('');
+    try {
+      await apiRequest('/library/history/entries', { method: 'DELETE', body: { readerId } });
+      heading.current?.focus({ preventScroll: true });
+      setNotice('Reading history cleared.');
+      setDownloadError(null);
+      retry();
+    } catch (requestError) {
+      setClearError(requestError);
+    } finally {
+      setClearing(false);
+    }
+  }
 
   useEffect(() => () => activeDownload.current?.abort(), []);
 
@@ -50,16 +72,21 @@ export function ReadingHistory({ readerId }) {
   return (
     <section aria-labelledby="reading-history" className="mt-6 rounded-2xl border border-[var(--mv-border)] bg-[var(--mv-surface)] p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="reading-history" className="flex items-center gap-2 text-xl font-bold">
+        <h2 id="reading-history" ref={heading} tabIndex={-1} className="flex items-center gap-2 text-xl font-bold">
           <History className="size-5 text-[var(--mv-accent-text)]" aria-hidden="true" /> Recently opened
         </h2>
         {data?.entries.length > 0 && (
-          <Button size="sm" variant="outline" loading={downloading} onClick={downloadHistory}>
-            {downloading ? 'Preparing download...' : 'Download full history (CSV)'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={clearing} loading={downloading} onClick={downloadHistory}>
+              {downloading ? 'Preparing download...' : 'Download full history (CSV)'}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={downloading} loading={clearing} onClick={clearHistory}>Clear history</Button>
+          </div>
         )}
       </div>
-      {downloadError && <div className="mt-3"><RequestError error={downloadError} retry={downloadHistory} /></div>}
+      <p role="status" className={notice ? 'mt-3 text-sm' : 'sr-only'}>{notice}</p>
+      {clearError && <div className="mt-3"><RequestError error={clearError} /></div>}
+      {downloadError && <div className="mt-3"><RequestError error={downloadError} retry={clearing ? undefined : downloadHistory} /></div>}
       {loading && <p role="status" className="mt-3 text-sm">Loading reading history.</p>}
       {error && <div className="mt-3"><RequestError error={error} retry={retry} /></div>}
       {data?.entries.length === 0 && (

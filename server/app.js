@@ -91,6 +91,13 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
   });
 
   api.use('/library', requireUser);
+  api.delete('/library/history/entries', async (request, response) => {
+    if (request.body?.readerId !== request.user.id) {
+      return response.status(409).json({ error: 'Your account changed. Reopen your library before clearing history.' });
+    }
+    await database.execute('DELETE FROM reading_history WHERE user_id = ?', [request.user.id]);
+    response.status(204).end();
+  });
   api.get('/library/history/recent', async (request, response) => {
     const [entries] = await database.execute(
       `${historySelect} ORDER BY h.opened_at DESC, h.story_id, h.chapter DESC LIMIT 20`,

@@ -64,6 +64,7 @@ async function runChecks(base, connection) {
   assert.deepEqual(await request('/stories', 200), { stories: [] });
   await request('/library', 401);
   await request('/library/history/export', 401);
+  await request('/library/history/entries', 401, { method: 'DELETE' });
   await request('/notifications/unread-count', 401);
   await request('/notifications/1/read', 401, { method: 'PUT' });
   const credentials = { email: 'smoke@example.invalid', password: 'Smoke-only-test-password' };
@@ -205,6 +206,15 @@ async function runChecks(base, connection) {
   const expectedKeys = [...olderHistory, ...[1, 2, 3].map((chapter) => [user.id, chapterStoryId, chapter])]
     .map(([, storyId, chapter]) => storyId + ':' + chapter);
   assert.deepEqual(historyKeys.sort(), expectedKeys.sort());
+  const clearHistory = { method: 'DELETE', body: { readerId: user.id } };
+  const savedBeforeClearing = await request('/library', 200);
+  await request('/library/history/entries', 204, clearHistory);
+  await request('/library/history/entries', 204, clearHistory);
+  assert.deepEqual((await request('/library/history/export', 200)).entries, []);
+  assert.deepEqual(await request('/library', 200), savedBeforeClearing);
+  assert.equal((await request(listPath, 200)).stories.length, 1);
+  await request(`${chapterPath}/open`, 204, { method: 'POST', body: { chapter: 1 } });
+  assert.equal((await request('/library/history/recent', 200)).entries.length, 1);
   await request('/auth/logout', 204, { method: 'POST' });
   const visitorCredentials = { email: 'visitor@example.invalid', password: credentials.password };
   const { user: visitor } = await request('/auth/register', 201, {
@@ -213,6 +223,10 @@ async function runChecks(base, connection) {
   assert.equal((await request(`/library/${id}`, 200)).chapter, null);
   assert.deepEqual((await request('/library/history/recent', 200)).entries, []);
   assert.deepEqual(await request('/library/history/export', 200), { readerId: visitor.id, entries: [], nextCursor: null });
+  await request('/library/history/entries', 409, clearHistory);
+  await request('/library/history/entries', 204, { method: 'DELETE', body: { readerId: visitor.id } });
+  const [[remaining]] = await connection.execute('SELECT COUNT(*) AS total FROM reading_history WHERE user_id = ?', [user.id]);
+  assert.equal(remaining.total, 1);
   assert.deepEqual((await request('/library/history/export?after=' + encodeURIComponent(firstHistoryPage.nextCursor), 200)).entries, []);
   await request(listPath, 404);
   await request(listPath, 404, { method: 'PATCH', body: { name: 'Another name' } });
