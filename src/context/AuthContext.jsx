@@ -6,6 +6,7 @@ const SESSION_CHANGE_KEY = 'mv-session-change';
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
+  const [accountDeleted, setAccountDeleted] = useState(false);
   const activeCheck = useRef(null);
 
   const checkSession = useCallback(async (invalidate = false) => {
@@ -54,6 +55,7 @@ export function AuthProvider({ children }) {
 
   async function authenticate(mode, fields) {
     const result = await apiRequest(`/auth/${mode}`, { method: 'POST', body: fields });
+    setAccountDeleted(false);
     acceptSession(result.user);
   }
 
@@ -67,6 +69,17 @@ export function AuthProvider({ children }) {
     acceptSession(null);
   }
 
+  async function closeAccountSession(path, method, fields) {
+    await apiRequest(path, { method, body: fields });
+    acceptSession(null);
+  }
+
+  async function deleteAccount(fields) {
+    await apiRequest('/auth/account', { method: 'DELETE', body: fields });
+    setAccountDeleted(true);
+    acceptSession(null);
+  }
+
   return (
     <AuthContext.Provider value={{
       user: session?.user ?? null,
@@ -76,6 +89,9 @@ export function AuthProvider({ children }) {
       authenticate,
       changePassword,
       signOut,
+      signOutAll: (fields) => closeAccountSession('/auth/account/sign-out-all', 'POST', fields),
+      deleteAccount,
+      accountDeleted,
     }}>
       {children}
     </AuthContext.Provider>

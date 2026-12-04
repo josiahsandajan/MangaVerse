@@ -1,22 +1,17 @@
 export const RESET_EMAIL_TIMEOUT_MS = 2500;
 
+const SUBJECTS = {
+  recovery: 'Reset your MangaVerse password',
+  'password-change': 'Confirm your MangaVerse password change',
+  'email-verification': 'Verify your MangaVerse email address',
+};
+
 export function createResetEmailSender() {
-  const { RESEND_API_KEY, PASSWORD_RESET_FROM, PASSWORD_RESET_ORIGIN } = process.env;
-  if (!RESEND_API_KEY || !PASSWORD_RESET_FROM || !PASSWORD_RESET_ORIGIN) return null;
+  const RESEND_API_KEY = process.env.RESEND_API_KEY?.trim();
+  const PASSWORD_RESET_FROM = process.env.PASSWORD_RESET_FROM?.trim();
+  if (!RESEND_API_KEY || !PASSWORD_RESET_FROM) return null;
 
-  let site;
-  try {
-    site = new URL(PASSWORD_RESET_ORIGIN);
-  } catch {
-    return null;
-  }
-  const local = process.env.NODE_ENV !== 'production' && ['localhost', '127.0.0.1'].includes(site.hostname);
-  if (site.href !== `${site.origin}/` || site.username || site.password ||
-    (site.protocol !== 'https:' && !(local && site.protocol === 'http:'))) return null;
-
-  return async function sendResetEmail(email, token) {
-    // Keep the secret in the fragment so HTTP access logs never see it.
-    const link = new URL(`/reset-password#${token}`, site);
+  return async function sendEmailCode(email, code, purpose) {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -24,8 +19,8 @@ export function createResetEmailSender() {
       body: JSON.stringify({
         from: PASSWORD_RESET_FROM,
         to: [email],
-        subject: 'Reset your MangaVerse password',
-        text: `Use this link within 30 minutes to reset your MangaVerse password:\n${link}\n\nIf you did not request a reset, you can ignore this email.`,
+        subject: SUBJECTS[purpose],
+        text: `Your MangaVerse verification code is ${code}. It expires in 10 minutes.\n\nIf you did not request this code, you can ignore this email.`,
       }),
     });
     await response.body?.cancel();

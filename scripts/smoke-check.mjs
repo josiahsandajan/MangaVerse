@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createApp } from '../server/app.js';
 import { grantAdmin } from '../server/adminAccounts.js';
 import { createDatabase } from '../server/db.js';
+import { emailCodeSecret } from '../server/accountCodes.js';
+import { createResetEmailSender } from '../server/resetEmail.js';
 import { getLinkedChapters, getResumeChapter, STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
 import { isReadingComplete, isReadingInProgress, matchesCatalogSearch } from '../src/data/catalog.js';
 import { createCsv } from '../src/data/csv.js';
 
 const tables = [
-  'users', 'sessions', 'password_reset_tokens', 'stories', 'story_edition_members', 'reading_sources',
+  'users', 'sessions', 'password_reset_tokens', 'account_email_codes', 'stories', 'story_edition_members', 'reading_sources',
   'reading_progress', 'reading_history', 'reading_lists', 'reading_list_items',
   'user_profiles', 'user_follows', 'follow_notifications',
   'story_reviews', 'discussion_comments', 'discussion_comment_votes', 'reader_reports',
@@ -46,6 +49,7 @@ async function runChecks(base, connection, resetEmails) {
     assert.deepEqual(getLinkedChapters(storyId, [{ provider, url: url.href }]), []);
   }
   let cookie;
+  const lastCode = (email, purpose) => resetEmails.findLast((entry) => entry.email === email && entry.purpose === purpose)?.code;
 
   async function request(path, expectedStatus, { method = 'GET', body } = {}) {
     const headers = { 'X-MangaVerse-Request': '1' };
@@ -76,18 +80,32 @@ async function runChecks(base, connection, resetEmails) {
     method: 'POST', body: { username: 'SmokeReader', ...credentials },
   });
   assert.equal(user.role, 'reader');
+  assert.equal(user.verificationSent, true);
+  const verifyEmail = (code, status) => request('/auth/account/verification/verify', status, { method: 'POST', body: { code } });
+  const registrationCode = lastCode(credentials.email, 'email-verification');
+  assert.match(registrationCode, /^\d{6}$/);
+  assert.equal((await request('/auth/account', 200)).emailVerified, false);
+  await request('/auth/account/verification/code', 429, { method: 'POST' });
+  await connection.execute("UPDATE account_email_codes SET requested_at = '2000-01-01' WHERE user_id = ? AND purpose = 'email-verification'", [user.id]);
+  await request('/auth/account/verification/code', 202, { method: 'POST' });
+  const verificationCode = lastCode(credentials.email, 'email-verification');
+  await verifyEmail(verificationCode === '000000' ? '000001' : '000000', 400);
+  await verifyEmail(verificationCode, 200);
+  await verifyEmail(verificationCode, 400);
+  assert.equal((await request('/auth/account', 200)).emailVerified, true);
   await request('/auth/register', 409, { method: 'POST', body: { username: 'SmokeReader', ...credentials } });
   await request('/auth/logout', 204, { method: 'POST' });
   assert.equal((await request('/auth/session', 200)).user, null);
   await request('/auth/login', 200, { method: 'POST', body: credentials });
   assert.equal((await request('/auth/session', 200)).user.username, 'SmokeReader');
-  assert.deepEqual(await request('/auth/account', 200), { email: credentials.email });
+  assert.deepEqual(await request('/auth/account', 200), { email: credentials.email, emailVerified: true, emailAvailable: true });
   assert.equal(Object.hasOwn((await request('/auth/session', 200)).user, 'email'), false);
   const emailChange = { email: 'updated-smoke@example.invalid', currentPassword: credentials.password };
   await request('/auth/account/email', 403, { method: 'PUT', body: { ...emailChange, currentPassword: 'Incorrect password' } });
   await request('/auth/account/email', 200, { method: 'PUT', body: emailChange });
   await request('/auth/login', 401, { method: 'POST', body: credentials });
   credentials.email = emailChange.email;
+  assert.equal((await request('/auth/account', 200)).emailVerified, false);
 
   const earlierCookie = cookie;
   cookie = undefined;
@@ -101,10 +119,22 @@ async function runChecks(base, connection, resetEmails) {
   cookie = activeCookie;
 
   const password = 'Updated-smoke-test-password';
-  await request('/auth/account/password', 200, { method: 'PUT', body: { currentPassword: credentials.password, password } });
+  await request('/auth/account/password', 400, { method: 'PUT', body: { currentPassword: credentials.password, password } });
+  await request('/auth/account/password/code', 403, { method: 'POST', body: { currentPassword: 'Incorrect password' } });
+  await request('/auth/account/password/code', 202, { method: 'POST', body: { currentPassword: credentials.password } });
+  const changeCode = lastCode(credentials.email, 'password-change');
+  cookie = undefined;
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  const otherCookie = cookie;
+  await request('/auth/account/password/verify', 400, { method: 'POST', body: { code: changeCode } });
+  cookie = activeCookie;
+  const { grant: passwordGrant } = await request('/auth/account/password/verify', 200, { method: 'POST', body: { code: changeCode } });
+  await request('/auth/account/password', 200, { method: 'PUT', body: { grant: passwordGrant, password } });
   const rotatedCookie = cookie;
   assert.notEqual(rotatedCookie, activeCookie);
   cookie = activeCookie;
+  assert.equal((await request('/auth/session', 200)).user, null);
+  cookie = otherCookie;
   assert.equal((await request('/auth/session', 200)).user, null);
   cookie = rotatedCookie;
   await request('/auth/login', 401, { method: 'POST', body: credentials });
@@ -447,29 +477,62 @@ async function runChecks(base, connection, resetEmails) {
   console.log('Passed notification history pagination and individual marking on an older page.');
 
   const forgot = (email) => request('/auth/forgot-password', 202, { method: 'POST', body: { email } });
-  const reset = (token, expectedStatus) => request('/auth/reset-password', expectedStatus, {
-    method: 'POST', body: { token, password: 'Recovered-smoke-password' },
+  const verify = (code, status) => request('/auth/recovery/verify', status, { method: 'POST', body: { email: credentials.email, code } });
+  const recoveredPassword = 'Recovered-smoke-password';
+  const reset = (grant, status) => request('/auth/recovery/password', status, {
+    method: 'POST', body: { email: credentials.email, grant, password: recoveredPassword },
   });
+  const recoveryCount = () => resetEmails.filter(({ purpose }) => purpose === 'recovery').length;
   const unknownResponse = await forgot('unknown@example.invalid');
-  assert.equal(resetEmails.length, 0);
+  assert.equal(recoveryCount(), 0);
   assert.deepEqual(await forgot(credentials.email), unknownResponse);
-  assert.equal(resetEmails[0].email, credentials.email);
   assert.deepEqual(await forgot(credentials.email), unknownResponse);
-  assert.equal(resetEmails.length, 1);
-
-  const expiredToken = resetEmails[0].token;
-  await connection.execute(`UPDATE password_reset_tokens SET requested_at = '2000-01-01', expires_at = '2000-01-01' WHERE user_id = ?`, [user.id]);
-  await reset(expiredToken, 400);
+  assert.equal(recoveryCount(), 1);
+  const firstCode = lastCode(credentials.email, 'recovery');
+  for (let i = 0; i < 5; i += 1) await verify(firstCode === '000000' ? '000001' : '000000', 400);
+  await verify(firstCode, 400);
+  const ageRecovery = () => connection.execute(`UPDATE account_email_codes SET requested_at = '2000-01-01', expires_at = '2000-01-01' WHERE user_id = ? AND purpose = 'recovery'`, [user.id]);
+  await ageRecovery();
   await forgot(credentials.email);
-  const token = resetEmails[1].token;
-  assert.notEqual(token, expiredToken);
+  const expiredCode = lastCode(credentials.email, 'recovery');
+  await ageRecovery();
+  await verify(expiredCode, 400);
+  await forgot(credentials.email);
+  const { grant } = await verify(lastCode(credentials.email, 'recovery'), 200);
+  await verify(lastCode(credentials.email, 'recovery'), 400);
   await request('/auth/login', 200, { method: 'POST', body: credentials });
-  await reset(token, 204);
-  await reset(token, 400);
+  await reset(grant, 204);
+  await reset(grant, 400);
   assert.equal((await request('/auth/session', 200)).user, null);
   await request('/auth/login', 401, { method: 'POST', body: credentials });
-  await request('/auth/login', 200, { method: 'POST', body: { ...credentials, password: 'Recovered-smoke-password' } });
-  console.log('Passed password recovery, account privacy, email cooldown, token expiry, single use, and session revocation checks.');
+  await request('/auth/login', 200, { method: 'POST', body: { ...credentials, password: recoveredPassword } });
+  await request('/auth/account', 403, { method: 'DELETE', body: { confirmation: 'DELETE', currentPassword: recoveredPassword } });
+  await request('/auth/account/sign-out-all', 204, { method: 'POST', body: { currentPassword: recoveredPassword } });
+  assert.equal((await request('/auth/session', 200)).user, null);
+  const disposable = { username: 'DeleteFixture', email: 'delete@example.invalid', password: 'Disposable-test-password' };
+  const { user: legacyReader } = await request('/auth/register', 201, { method: 'POST', body: disposable });
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = createHash('sha256').update(token).digest();
+  // Model a link issued by the previous deployment, before new sends switched to codes.
+  await connection.execute(
+    'INSERT INTO password_reset_tokens (user_id, token_hash, requested_at, expires_at) VALUES (?, ?, UTC_TIMESTAMP(3), TIMESTAMPADD(MINUTE, 30, UTC_TIMESTAMP(3)))',
+    [legacyReader.id, tokenHash]
+  );
+  const legacySession = cookie;
+  const legacyPassword = 'Legacy-link-test-password';
+  assert.ok(legacySession);
+  await request('/auth/reset-password', 204, { method: 'POST', body: { token, password: legacyPassword } });
+  assert.equal((await request('/auth/session', 200)).user, null);
+  await request('/auth/reset-password', 400, { method: 'POST', body: { token, password: legacyPassword } });
+  await request('/auth/login', 401, { method: 'POST', body: disposable });
+  disposable.password = legacyPassword;
+  await request('/auth/login', 200, { method: 'POST', body: disposable });
+  console.log('Passed already-issued reset link redemption, expiry-on-use, and session revocation.');
+  await request('/auth/account', 400, { method: 'DELETE', body: { confirmation: 'delete', currentPassword: disposable.password } });
+  await request('/auth/account', 403, { method: 'DELETE', body: { confirmation: 'DELETE', currentPassword: 'Incorrect password' } });
+  await request('/auth/account', 204, { method: 'DELETE', body: { confirmation: 'DELETE', currentPassword: disposable.password } });
+  await request('/auth/login', 401, { method: 'POST', body: disposable });
+  console.log('Passed email ownership, recovery code expiry and lockout, resend cooldown, session revocation, and deletion confirmation.');
 }
 
 async function checkUnavailableDatabase() {
@@ -492,7 +555,47 @@ async function checkUnavailableDatabase() {
   console.log('Passed unavailable database readiness response check.');
 }
 
+async function checkMissingMailConfiguration() {
+  const names = ['RESEND_API_KEY', 'PASSWORD_RESET_FROM', 'ACCOUNT_CODE_SECRET'];
+  const original = names.map((name) => process.env[name]);
+  const cases = [
+    ['', 'Example <sender@example.invalid>', '01'.repeat(32)],
+    ['key-for-test', '   ', '01'.repeat(32)],
+    ['key-for-test', 'Example <sender@example.invalid>', 'not-a-64-character-hex-secret'],
+  ];
+  const database = { async execute() { assert.fail('A disabled mail workflow must not query accounts.'); } };
+  try {
+    for (const values of cases) {
+      names.forEach((name, index) => { process.env[name] = values[index]; });
+      const sendResetEmail = createResetEmailSender();
+      const codeSecret = emailCodeSecret();
+      assert.ok(!sendResetEmail || !codeSecret);
+      const server = createApp(database, { sendResetEmail, codeSecret, staticDir: null }).listen(0, '127.0.0.1');
+      try {
+        await once(server, 'listening');
+        const response = await fetch(`http://127.0.0.1:${server.address().port}/api/auth/forgot-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-MangaVerse-Request': '1' },
+          body: JSON.stringify({ email: 'reader@example.invalid' }),
+          signal: AbortSignal.timeout(10000),
+        });
+        assert.equal(response.status, 503);
+        assert.deepEqual(await response.json(), { error: 'Email codes are temporarily unavailable. Please try again later.' });
+      } finally {
+        await new Promise((resolve) => server.close(resolve));
+      }
+    }
+  } finally {
+    names.forEach((name, index) => {
+      if (original[index] === undefined) delete process.env[name];
+      else process.env[name] = original[index];
+    });
+  }
+  console.log('Passed safe email configuration failure checks for all three settings.');
+}
+
 await checkUnavailableDatabase();
+await checkMissingMailConfiguration();
 const pool = createDatabase();
 let connection;
 let server;
@@ -516,7 +619,8 @@ try {
   const resetEmails = [];
   server = createApp(database, {
     authLimit: 30,
-    sendResetEmail: async (email, token) => { resetEmails.push({ email, token }); },
+    codeSecret: Buffer.alloc(32, 1),
+    sendResetEmail: async (email, code, purpose) => { resetEmails.push({ email, code, purpose }); },
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   await runChecks(`http://127.0.0.1:${server.address().port}`, connection, resetEmails);

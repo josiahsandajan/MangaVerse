@@ -1,10 +1,11 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { withTransaction } from './db.js';
 import { createResetEmailSender, RESET_EMAIL_TIMEOUT_MS } from './resetEmail.js';
+import { createAccountCodes, emailCodeSecret, hashToken, invalidCode, isCode, isGrant } from './accountCodes.js';
 
 const COOKIE_NAME = process.env.NODE_ENV === 'production' ? '__Host-mv_session' : 'mv_session';
 const COOKIE_OPTIONS = {
@@ -16,10 +17,6 @@ const COOKIE_OPTIONS = {
 const SESSION_DAYS = 7;
 const BCRYPT_ROUNDS = 12;
 const dummyHash = await bcrypt.hash(randomBytes(32).toString('hex'), BCRYPT_ROUNDS);
-
-function hashToken(token) {
-  return createHash('sha256').update(token).digest();
-}
 
 function sessionHash(request) {
   const prefix = `${COOKIE_NAME}=`;
@@ -49,8 +46,11 @@ const field = (body, name) => typeof body?.[name] === 'string' ? body[name] : ''
 const validEmail = (email) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const validPassword = (password) => password.length >= 12 && Buffer.byteLength(password, 'utf8') <= 72;
 
-export function createAuth(database, { limit = 15, sendResetEmail = createResetEmailSender() } = {}) {
+export function createAuth(database, { limit = 15, sendResetEmail = createResetEmailSender(), codeSecret = emailCodeSecret() } = {}) {
   const router = Router();
+  const codes = codeSecret ? createAccountCodes(codeSecret) : null;
+  const emailAvailable = Boolean(codes && sendResetEmail);
+  const mailUnavailable = { status: 503, error: 'Email codes are temporarily unavailable. Please try again later.' };
   const attemptOptions = {
     windowMs: 15 * 60 * 1000,
     limit,
@@ -92,44 +92,66 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
     response.json({ user: await readUser(request) });
   });
 
+  async function deliverCode(email, code, purpose) {
+    try {
+      await sendResetEmail(email, code, purpose);
+      return true;
+    } catch {
+      console.error('MangaVerse could not send an account email. Check the mail provider.');
+      return false;
+    }
+  }
+
+  async function recoveryAccount(email, work) {
+    const [[candidate]] = await database.execute('SELECT id FROM users WHERE email = ?', [email]);
+    if (!candidate) return null;
+    return withTransaction(database, async (connection) => {
+      const [[account]] = await connection.execute('SELECT id, email FROM users WHERE id = ? FOR UPDATE', [candidate.id]);
+      return account?.email === email ? work(connection, account.id) : null;
+    });
+  }
+
+  async function revokeCredentials(connection, id) {
+    await connection.execute("DELETE FROM account_email_codes WHERE user_id = ? AND purpose IN ('recovery', 'password-change')", [id]);
+    await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [id]);
+    await connection.execute('DELETE FROM sessions WHERE user_id = ?', [id]);
+  }
+
   router.post('/forgot-password', resetRequests, async (request, response) => {
     const email = field(request.body, 'email').trim().toLowerCase();
     if (!validEmail(email)) return response.status(400).json({ error: 'Enter a valid email address.' });
-    if (!sendResetEmail) return response.status(503).json({ error: 'Password reset email is temporarily unavailable.' });
-
-    // Wait through the provider's timeout window even for unmatched emails.
+    if (!emailAvailable) return response.status(503).json({ error: mailUnavailable.error });
     const minimumResponseTime = delay(RESET_EMAIL_TIMEOUT_MS + 300);
-    const token = randomBytes(32).toString('base64url');
-    const [[candidate]] = await database.execute('SELECT id, email FROM users WHERE email = ?', [email]);
-    const recipient = candidate && await withTransaction(database, async (connection) => {
-      const [[account]] = await connection.execute(
-        'SELECT id, email FROM users WHERE id = ? FOR UPDATE', [candidate.id]
-      );
-      if (!account || account.email !== candidate.email) return null;
-      const [[recent]] = await connection.execute(
-        `SELECT user_id FROM password_reset_tokens
-         WHERE user_id = ? AND requested_at > TIMESTAMPADD(SECOND, -60, UTC_TIMESTAMP(3)) FOR UPDATE`, [account.id]
-      );
-      if (recent) return null;
-      const tokenHash = hashToken(token);
-      await connection.execute(
-        `INSERT INTO password_reset_tokens (user_id, token_hash, requested_at, expires_at)
-         VALUES (?, ?, UTC_TIMESTAMP(3), TIMESTAMPADD(MINUTE, 30, UTC_TIMESTAMP(3)))
-         ON DUPLICATE KEY UPDATE token_hash = ?, requested_at = UTC_TIMESTAMP(3),
-           expires_at = TIMESTAMPADD(MINUTE, 30, UTC_TIMESTAMP(3))`, [account.id, tokenHash, tokenHash]
-      );
-      return account.email;
-    });
-
-    if (recipient) {
-      try {
-        await sendResetEmail(recipient, token);
-      } catch {
-        console.error('MangaVerse could not send a password reset email. Check mail provider configuration and delivery.');
-      }
-    }
+    const challenge = await recoveryAccount(email, (connection, id) => codes.requestCode(connection, id, 'recovery'));
+    if (challenge?.code) await deliverCode(email, challenge.code, 'recovery');
     await minimumResponseTime;
-    response.status(202).json({ message: 'If an account uses that email, you’ll receive a password reset link.' });
+    response.status(202).json({ message: 'If that email is registered and delivery succeeds, a code will arrive shortly.', retryAfter: 60 });
+  });
+
+  router.post('/recovery/verify', resetAttempts, async (request, response) => {
+    const email = field(request.body, 'email').trim().toLowerCase();
+    const code = field(request.body, 'code');
+    if (!validEmail(email) || !isCode(code)) return response.status(400).json(invalidCode);
+    if (!codes) return response.status(503).json({ error: mailUnavailable.error });
+    const grant = await recoveryAccount(email, (connection, id) => codes.verifyCode(connection, id, 'recovery', code));
+    if (!grant) return response.status(400).json(invalidCode);
+    response.json({ grant });
+  });
+
+  router.post('/recovery/password', resetAttempts, async (request, response) => {
+    const email = field(request.body, 'email').trim().toLowerCase();
+    const grant = field(request.body, 'grant');
+    const password = field(request.body, 'password');
+    if (!validPassword(password)) return response.status(400).json({ error: 'Use at least 12 characters and at most 72 UTF-8 bytes.' });
+    if (!codes || !validEmail(email) || !isGrant(grant)) return response.status(400).json(invalidCode);
+    const changed = await recoveryAccount(email, async (connection, id) => {
+      if (!await codes.useGrant(connection, id, 'recovery', grant)) return false;
+      await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(password, BCRYPT_ROUNDS), id]);
+      await revokeCredentials(connection, id);
+      return true;
+    });
+    if (!changed) return response.status(400).json({ error: 'Your reset session expired. Request a new code.' });
+    response.status(204).end();
   });
 
   router.post('/reset-password', resetAttempts, async (request, response) => {
@@ -155,8 +177,7 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
       );
       if (!account || !reset) return false;
       await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(password, BCRYPT_ROUNDS), id]);
-      await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [id]);
-      await connection.execute('DELETE FROM sessions WHERE user_id = ?', [id]);
+      await revokeCredentials(connection, id);
       return true;
     });
     if (!changed) return invalidLink();
@@ -164,32 +185,41 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
   });
 
   router.get('/account', requireUser, async (request, response) => {
-    const [[account]] = await database.execute('SELECT email FROM users WHERE id = ?', [request.user.id]);
-    response.json({ email: account.email });
+    const [[account]] = await database.execute('SELECT email, email_verified_at FROM users WHERE id = ?', [request.user.id]);
+    if (!account) return response.status(401).json({ error: 'Sign in to continue.' });
+    response.json({ email: account.email, emailVerified: Boolean(account.email_verified_at), emailAvailable });
   });
 
   // Serialize credential changes and sign-ins on the user row. Recheck the
   // session after acquiring the lock in case a queued request was revoked.
-  async function updateAccount(request, response, update) {
+  async function updateAccount(request, response, update, needsPassword = true) {
     const currentPassword = field(request.body, 'currentPassword');
-    if (!validPassword(currentPassword)) return response.status(403).json({ error: 'Current password is incorrect.' });
+    if (needsPassword && !validPassword(currentPassword)) return response.status(403).json({ error: 'Current password is incorrect.' });
     const id = request.user.id;
     const tokenHash = sessionHash(request);
     const result = await withTransaction(database, async (connection) => {
       const [[account]] = await connection.execute(
-        'SELECT id, username, role, email, password_hash FROM users WHERE id = ? FOR UPDATE', [id]
+        'SELECT id, username, role, email, password_hash, email_verified_at FROM users WHERE id = ? FOR UPDATE', [id]
       );
       const [[session]] = await connection.execute(
         'SELECT user_id FROM sessions WHERE token_hash = ? AND user_id = ? AND expires_at > UTC_TIMESTAMP(3) FOR UPDATE',
         [tokenHash, id]
       );
       if (!account || !session) return { status: 401, error: 'Sign in to continue.' };
-      if (!await bcrypt.compare(currentPassword, account.password_hash)) {
+      if (needsPassword && !await bcrypt.compare(currentPassword, account.password_hash)) {
         return { status: 403, error: 'Current password is incorrect.' };
       }
       return update(connection, account, tokenHash);
     });
+    if (result.code) {
+      if (!await deliverCode(result.email, result.code, result.purpose)) {
+        return response.status(503).json({ error: 'The email service could not send your code. Try again in a minute.' });
+      }
+      return response.status(202).json({ retryAfter: result.retryAfter });
+    }
+    if (result.retryAfter) response.set('Retry-After', String(result.retryAfter));
     if (result.error) return response.status(result.status).json({ error: result.error });
+    if (result.clearSession) return response.clearCookie(COOKIE_NAME, COOKIE_OPTIONS).status(204).end();
     if (result.token) return sendSession(response, result.token, request.user);
     response.json(result);
   }
@@ -200,11 +230,12 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
     try {
       await updateAccount(request, response, async (connection, account, tokenHash) => {
         if (email !== account.email) {
-          await connection.execute('UPDATE users SET email = ? WHERE id = ?', [email, account.id]);
+          await connection.execute('UPDATE users SET email = ?, email_verified_at = NULL WHERE id = ?', [email, account.id]);
+          await connection.execute('DELETE FROM account_email_codes WHERE user_id = ?', [account.id]);
           await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [account.id]);
           await connection.execute('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [account.id, tokenHash]);
         }
-        return { email };
+        return { email, emailVerified: email === account.email && Boolean(account.email_verified_at) };
       });
     } catch (error) {
       if (error.code !== 'ER_DUP_ENTRY') throw error;
@@ -212,20 +243,72 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
     }
   });
 
+  function sendAccountCode(purpose, needsPassword) {
+    return async (request, response) => {
+      if (!emailAvailable) return response.status(503).json({ error: mailUnavailable.error });
+      await updateAccount(request, response, async (connection, account, tokenHash) => {
+        if (purpose === 'email-verification' && account.email_verified_at) return { emailVerified: true };
+        const challenge = await codes.requestCode(connection, account.id, purpose, needsPassword ? tokenHash : null);
+        return challenge.code
+          ? { ...challenge, purpose, email: account.email }
+          : { status: 429, error: 'A code was requested recently. Wait before sending another.', retryAfter: challenge.retryAfter };
+      }, needsPassword);
+    };
+  }
+
+  router.post('/account/verification/code', requireUser, accountAttempts, sendAccountCode('email-verification', false));
+  router.post('/account/password/code', requireUser, accountAttempts, sendAccountCode('password-change', true));
+
+  function verifyAccountCode(purpose) {
+    return async (request, response) => {
+      const code = field(request.body, 'code');
+      if (!codes || !isCode(code)) return response.status(400).json(invalidCode);
+      await updateAccount(request, response, async (connection, account, tokenHash) => {
+        const verifyingEmail = purpose === 'email-verification';
+        const grant = await codes.verifyCode(connection, account.id, purpose, code, verifyingEmail ? null : tokenHash);
+        if (!grant) return { status: 400, ...invalidCode };
+        if (!verifyingEmail) return { grant };
+        await connection.execute('UPDATE users SET email_verified_at = UTC_TIMESTAMP(3) WHERE id = ?', [account.id]);
+        await connection.execute('DELETE FROM account_email_codes WHERE user_id = ? AND purpose = ?', [account.id, purpose]);
+        return { emailVerified: true };
+      }, false);
+    };
+  }
+
+  router.post('/account/verification/verify', requireUser, accountAttempts, verifyAccountCode('email-verification'));
+  router.post('/account/password/verify', requireUser, accountAttempts, verifyAccountCode('password-change'));
+
   router.put('/account/password', requireUser, accountAttempts, async (request, response) => {
     const password = field(request.body, 'password');
+    const grant = field(request.body, 'grant');
     if (!validPassword(password)) {
       return response.status(400).json({ error: 'Use at least 12 characters and at most 72 UTF-8 bytes.' });
     }
-    await updateAccount(request, response, async (connection, account) => {
-      if (password === field(request.body, 'currentPassword')) {
-        return { status: 400, error: 'Choose a different password.' };
+    if (!codes || !isGrant(grant)) return response.status(400).json(invalidCode);
+    await updateAccount(request, response, async (connection, account, tokenHash) => {
+      if (!await codes.useGrant(connection, account.id, 'password-change', grant, tokenHash)) {
+        return { status: 400, error: 'Your verification session expired. Request a new code.' };
       }
-      await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?',
-        [await bcrypt.hash(password, BCRYPT_ROUNDS), account.id]);
-      await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [account.id]);
-      await connection.execute('DELETE FROM sessions WHERE user_id = ?', [account.id]);
+      if (await bcrypt.compare(password, account.password_hash)) return { status: 400, error: 'Choose a different password.' };
+      await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(password, BCRYPT_ROUNDS), account.id]);
+      await revokeCredentials(connection, account.id);
       return { token: await issueSession(connection, request, account.id) };
+    }, false);
+  });
+
+  router.delete('/account', requireUser, accountAttempts, async (request, response) => {
+    if (field(request.body, 'confirmation') !== 'DELETE') {
+      return response.status(400).json({ error: 'Type DELETE to confirm account deletion.' });
+    }
+    await updateAccount(request, response, async (connection, account) => {
+      if (account.role === 'admin') return { status: 403, error: 'Administrator accounts must be removed by the database operator.' };
+      await connection.execute(
+        "DELETE p FROM reader_reports AS p JOIN discussion_comments AS c ON p.kind = 'comment' AND p.target_id = c.id AND p.story_id = c.story_id WHERE c.user_id = ?",
+        [account.id]
+      );
+      await connection.execute("DELETE FROM reader_reports WHERE kind = 'review' AND target_id = ?", [account.id]);
+      await connection.execute('DELETE FROM users WHERE id = ?', [account.id]);
+      return { clearSession: true };
     });
   });
 
@@ -234,6 +317,14 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
       const [result] = await connection.execute('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?',
         [account.id, tokenHash]);
       return { signedOut: result.affectedRows };
+    });
+  });
+
+  router.post('/account/sign-out-all', requireUser, accountAttempts, async (request, response) => {
+    await updateAccount(request, response, async (connection, account) => {
+      await connection.execute('DELETE FROM sessions WHERE user_id = ?', [account.id]);
+      await connection.execute("DELETE FROM account_email_codes WHERE user_id = ? AND purpose = 'password-change'", [account.id]);
+      return { clearSession: true };
     });
   });
 
@@ -249,15 +340,17 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     try {
-      const { token, user } = await withTransaction(database, async (connection) => {
+      const { token, user, verification } = await withTransaction(database, async (connection) => {
         const [result] = await connection.execute(
           'INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)',
           [username, email, passwordHash]
         );
         const user = { id: result.insertId, username, role: 'reader' };
-        return { user, token: await issueSession(connection, request, user.id) };
+        const verification = emailAvailable ? await codes.requestCode(connection, user.id, 'email-verification') : null;
+        return { user, token: await issueSession(connection, request, user.id), verification };
       });
-      sendSession(response, token, user, 201);
+      const verificationSent = verification?.code ? await deliverCode(email, verification.code, 'email-verification') : false;
+      sendSession(response, token, { ...user, verificationSent }, 201);
     } catch (error) {
       if (error.code !== 'ER_DUP_ENTRY') throw error;
       response.status(409).json({ error: 'That username or email is already in use.' });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
+import { Alert } from '../components/ui/Alert';
 import { Container } from '../components/ui/Container';
 import { Input } from '../components/ui/Input';
 import { PasswordInput } from '../components/ui/PasswordInput';
@@ -8,7 +9,7 @@ import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 
 export default function AuthPage({ register = false }) {
-  const { user, authenticate } = useAuth();
+  const { user, authenticate, accountDeleted } = useAuth();
   const { state } = useLocation();
   const returnTo = state?.returnTo;
   const returnSearch = returnTo === '/library' && typeof state?.returnSearch === 'string' && state.returnSearch.startsWith('?')
@@ -16,11 +17,11 @@ export default function AuthPage({ register = false }) {
     : '';
   const destination = typeof returnTo === 'string' && /^\/(library(?:\/lists(?:\/[1-9]\d{0,9})?)?|settings|notifications|story\/[a-z0-9-]+|profile\/[A-Za-z0-9_]{3,24}|admin\/(moderation|stories\/(new|[a-z0-9-]+\/edit)))$/.test(returnTo)
     ? { pathname: returnTo, search: returnSearch }
-    : '/browse';
+    : register ? '/settings' : '/browse';
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
 
-  if (user) return <Navigate to={destination} replace />;
+  if (user) return <Navigate to={destination} replace state={register ? { verificationSent: user.verificationSent } : undefined} />;
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -57,6 +58,7 @@ export default function AuthPage({ register = false }) {
             {register ? 'Create a free account to save stories and track your progress.' : 'Sign in to return to your library and saved progress.'}
           </p>
           <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
+            {!register && accountDeleted && <Alert variant="success">Your account was deleted.</Alert>}
             {error && <RequestError error={error} />}
             {register && (
               <Input label="Username" name="username" autoComplete="username" required

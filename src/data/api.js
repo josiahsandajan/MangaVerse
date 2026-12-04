@@ -34,6 +34,7 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
       : 'MangaVerse could not load this request. Try again.';
     const error = new Error(message);
     error.status = response.status;
+    error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
     throw error;
   }
   return payload;
