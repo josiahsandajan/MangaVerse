@@ -19,7 +19,7 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
     throw new Error('Could not reach MangaVerse. Check your connection.', { cause: error });
   }
   if (response.status === 204) return null;
-  if (response.status === 401 && !signal?.aborted && !path.startsWith('/auth/')) {
+  if (response.status === 401 && !signal?.aborted && (!path.startsWith('/auth/') || path.startsWith('/auth/account'))) {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   }
   const payload = response.headers.get('content-type')?.includes('application/json')

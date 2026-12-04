@@ -57,6 +57,11 @@ export function AuthProvider({ children }) {
     acceptSession(result.user);
   }
 
+  async function changePassword(fields) {
+    const result = await apiRequest('/auth/account/password', { method: 'PUT', body: fields });
+    acceptSession(result.user);
+  }
+
   async function signOut() {
     await apiRequest('/auth/logout', { method: 'POST' });
     acceptSession(null);
@@ -69,6 +74,7 @@ export function AuthProvider({ children }) {
       error: session?.error,
       retry: () => checkSession(true),
       authenticate,
+      changePassword,
       signOut,
     }}>
       {children}

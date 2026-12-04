@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
 import { Input } from '../components/ui/Input';
+import { PasswordInput } from '../components/ui/PasswordInput';
 import { RequestError } from '../components/ui/RequestError';
 import { useAuth } from '../context/AuthContext';
 
@@ -13,7 +14,7 @@ export default function AuthPage({ register = false }) {
   const returnSearch = returnTo === '/library' && typeof state?.returnSearch === 'string' && state.returnSearch.startsWith('?')
     ? state.returnSearch
     : '';
-  const destination = typeof returnTo === 'string' && /^\/(library(?:\/lists(?:\/[1-9]\d{0,9})?)?|notifications|story\/[a-z0-9-]+|profile\/[A-Za-z0-9_]{3,24}|admin\/(moderation|stories\/(new|[a-z0-9-]+\/edit)))$/.test(returnTo)
+  const destination = typeof returnTo === 'string' && /^\/(library(?:\/lists(?:\/[1-9]\d{0,9})?)?|settings|notifications|story\/[a-z0-9-]+|profile\/[A-Za-z0-9_]{3,24}|admin\/(moderation|stories\/(new|[a-z0-9-]+\/edit)))$/.test(returnTo)
     ? { pathname: returnTo, search: returnSearch }
     : '/browse';
   const [error, setError] = useState(null);
@@ -62,8 +63,8 @@ export default function AuthPage({ register = false }) {
                 minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+"
                 helperText="3–24 letters, numbers, or underscores." />
             )}
-            <Input label="Email" name="email" type="email" autoComplete="email" maxLength={254} required />
-            <Input label="Password" name="password" type="password" required
+            <Input label="Email" name="email" type="email" autoComplete={register ? 'email' : 'username'} maxLength={254} required />
+            <PasswordInput name="password" required
               minLength={register ? 12 : undefined}
               autoComplete={register ? 'new-password' : 'current-password'}
               helperText={register ? 'Use at least 12 characters.' : undefined} />

@@ -99,6 +99,11 @@ export function UserMenu({ open, onOpenChange }) {
             <BookMarked className="h-4 w-4 text-[var(--mv-text-secondary)]" aria-hidden="true" />
             My library
           </Link>
+          <Link to="/settings"
+            className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)]">
+            <span className="w-4 text-center text-[var(--mv-text-secondary)]" aria-hidden="true">=</span>
+            Account settings
+          </Link>
           <Link to="/notifications"
             aria-label={unreadCount > 0 ? `Notifications, ${unreadLabel}` : undefined}
             className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-[var(--mv-text-primary)] transition-colors hover:bg-[var(--mv-surface-subtle)]">

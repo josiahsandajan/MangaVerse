@@ -49,13 +49,15 @@ const validPassword = (password) => password.length >= 12 && Buffer.byteLength(p
 
 export function createAuth(database, { limit = 15 } = {}) {
   const router = Router();
-  const attempts = rateLimit({
+  const attemptOptions = {
     windowMs: 15 * 60 * 1000,
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { error: 'Too many attempts. Try again in 15 minutes.' },
-  });
+  };
+  const attempts = rateLimit(attemptOptions);
+  const accountAttempts = rateLimit(attemptOptions);
 
   async function readUser(request) {
     const tokenHash = sessionHash(request);
@@ -84,6 +86,78 @@ export function createAuth(database, { limit = 15 } = {}) {
 
   router.get('/session', async (request, response) => {
     response.json({ user: await readUser(request) });
+  });
+
+  router.get('/account', requireUser, async (request, response) => {
+    const [[account]] = await database.execute('SELECT email FROM users WHERE id = ?', [request.user.id]);
+    response.json({ email: account.email });
+  });
+
+  // Serialize credential changes and sign-ins on the user row. Recheck the
+  // session after acquiring the lock in case a queued request was revoked.
+  async function updateAccount(request, response, update) {
+    const currentPassword = field(request.body, 'currentPassword');
+    if (!validPassword(currentPassword)) return response.status(403).json({ error: 'Current password is incorrect.' });
+    const id = request.user.id;
+    const tokenHash = sessionHash(request);
+    const result = await withTransaction(database, async (connection) => {
+      const [[account]] = await connection.execute(
+        'SELECT id, username, role, email, password_hash FROM users WHERE id = ? FOR UPDATE', [id]
+      );
+      const [[session]] = await connection.execute(
+        'SELECT user_id FROM sessions WHERE token_hash = ? AND user_id = ? AND expires_at > UTC_TIMESTAMP(3) FOR UPDATE',
+        [tokenHash, id]
+      );
+      if (!account || !session) return { status: 401, error: 'Sign in to continue.' };
+      if (!await bcrypt.compare(currentPassword, account.password_hash)) {
+        return { status: 403, error: 'Current password is incorrect.' };
+      }
+      return update(connection, account, tokenHash);
+    });
+    if (result.error) return response.status(result.status).json({ error: result.error });
+    if (result.token) return sendSession(response, result.token, request.user);
+    response.json(result);
+  }
+
+  router.put('/account/email', requireUser, accountAttempts, async (request, response) => {
+    const email = field(request.body, 'email').trim().toLowerCase();
+    if (!validEmail(email)) return response.status(400).json({ error: 'Enter a valid email address.' });
+    try {
+      await updateAccount(request, response, async (connection, account, tokenHash) => {
+        if (email !== account.email) {
+          await connection.execute('UPDATE users SET email = ? WHERE id = ?', [email, account.id]);
+          await connection.execute('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [account.id, tokenHash]);
+        }
+        return { email };
+      });
+    } catch (error) {
+      if (error.code !== 'ER_DUP_ENTRY') throw error;
+      response.status(409).json({ error: 'That email address is already in use.' });
+    }
+  });
+
+  router.put('/account/password', requireUser, accountAttempts, async (request, response) => {
+    const password = field(request.body, 'password');
+    if (!validPassword(password)) {
+      return response.status(400).json({ error: 'Use at least 12 characters and at most 72 UTF-8 bytes.' });
+    }
+    await updateAccount(request, response, async (connection, account) => {
+      if (password === field(request.body, 'currentPassword')) {
+        return { status: 400, error: 'Choose a different password.' };
+      }
+      await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?',
+        [await bcrypt.hash(password, BCRYPT_ROUNDS), account.id]);
+      await connection.execute('DELETE FROM sessions WHERE user_id = ?', [account.id]);
+      return { token: await issueSession(connection, request, account.id) };
+    });
+  });
+
+  router.post('/account/sign-out-others', requireUser, accountAttempts, async (request, response) => {
+    await updateAccount(request, response, async (connection, account, tokenHash) => {
+      const [result] = await connection.execute('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?',
+        [account.id, tokenHash]);
+      return { signedOut: result.affectedRows };
+    });
   });
 
   router.post('/register', attempts, async (request, response) => {
@@ -125,9 +199,16 @@ export function createAuth(database, { limit = 15 } = {}) {
     );
     const valid = await bcrypt.compare(password, row?.password_hash ?? dummyHash);
     if (!row || !valid) return response.status(401).json({ error: 'Email or password is incorrect.' });
-    const { id, username, role } = row;
-    const token = await withTransaction(database, (connection) => issueSession(connection, request, id));
-    sendSession(response, token, { id, username, role });
+    const result = await withTransaction(database, async (connection) => {
+      const [[current]] = await connection.execute(
+        'SELECT id, username, role, email, password_hash FROM users WHERE id = ? FOR UPDATE', [row.id]
+      );
+      if (!current || current.email !== email || current.password_hash !== row.password_hash) return null;
+      const { id, username, role } = current;
+      return { user: { id, username, role }, token: await issueSession(connection, request, id) };
+    });
+    if (!result) return response.status(401).json({ error: 'Email or password is incorrect.' });
+    sendSession(response, result.token, result.user);
   });
 
   router.post('/logout', async (request, response) => {

@@ -10,6 +10,7 @@ const HomePage = lazy(() => import('./pages/HomePage'));
 const BrowsePage = lazy(() => import('./pages/BrowsePage'));
 const StoryPage = lazy(() => import('./pages/StoryPage'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
+const AccountSettingsPage = lazy(() => import('./pages/AccountSettingsPage'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
 const ReadingListsPage = lazy(() => import('./pages/ReadingListsPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
@@ -72,6 +73,7 @@ export default function App() {
                   <Route path="/story/:id" element={<StoryPage />} />
                   <Route path="/login" element={<AuthPage key="login" />} />
                   <Route path="/register" element={<AuthPage key="register" register />} />
+                  <Route path="/settings" element={<AccountSettingsPage />} />
                   <Route path="/library" element={<LibraryPage />} />
                   <Route path="/library/lists/:listId?" element={<ReadingListsPage />} />
                   <Route path="/notifications" element={<NotificationsPage />} />

@@ -65,6 +65,8 @@ async function runChecks(base, connection) {
   assert.equal(unmarkedMutation.status, 403);
   assert.deepEqual(await request('/stories', 200), { stories: [] });
   await request('/library', 401);
+  await request('/auth/account', 401);
+  await request('/auth/account/email', 401, { method: 'PUT', body: {} });
   await request('/library/history/export', 401);
   await request('/library/history/entries', 401, { method: 'DELETE' });
   await request('/notifications/unread-count', 401);
@@ -79,6 +81,36 @@ async function runChecks(base, connection) {
   assert.equal((await request('/auth/session', 200)).user, null);
   await request('/auth/login', 200, { method: 'POST', body: credentials });
   assert.equal((await request('/auth/session', 200)).user.username, 'SmokeReader');
+  assert.deepEqual(await request('/auth/account', 200), { email: credentials.email });
+  assert.equal(Object.hasOwn((await request('/auth/session', 200)).user, 'email'), false);
+  const emailChange = { email: 'updated-smoke@example.invalid', currentPassword: credentials.password };
+  await request('/auth/account/email', 403, { method: 'PUT', body: { ...emailChange, currentPassword: 'Incorrect password' } });
+  await request('/auth/account/email', 200, { method: 'PUT', body: emailChange });
+  await request('/auth/login', 401, { method: 'POST', body: credentials });
+  credentials.email = emailChange.email;
+
+  const earlierCookie = cookie;
+  cookie = undefined;
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  assert.deepEqual(await request('/auth/account/sign-out-others', 200, {
+    method: 'POST', body: { currentPassword: credentials.password },
+  }), { signedOut: 1 });
+  const activeCookie = cookie;
+  cookie = earlierCookie;
+  assert.equal((await request('/auth/session', 200)).user, null);
+  cookie = activeCookie;
+
+  const password = 'Updated-smoke-test-password';
+  await request('/auth/account/password', 200, { method: 'PUT', body: { currentPassword: credentials.password, password } });
+  const rotatedCookie = cookie;
+  assert.notEqual(rotatedCookie, activeCookie);
+  cookie = activeCookie;
+  assert.equal((await request('/auth/session', 200)).user, null);
+  cookie = rotatedCookie;
+  await request('/auth/login', 401, { method: 'POST', body: credentials });
+  credentials.password = password;
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  console.log('Passed private account settings, credential changes, and session revocation checks.');
   await request('/admin/stories', 403, { method: 'POST', body: {} });
   console.log('Passed public catalog, registration, sign-in, and reader access checks.');
 
