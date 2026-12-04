@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import bcrypt from 'bcrypt';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { withTransaction } from './db.js';
+import { createResetEmailSender, RESET_EMAIL_TIMEOUT_MS } from './resetEmail.js';
 
 const COOKIE_NAME = process.env.NODE_ENV === 'production' ? '__Host-mv_session' : 'mv_session';
 const COOKIE_OPTIONS = {
@@ -47,7 +49,7 @@ const field = (body, name) => typeof body?.[name] === 'string' ? body[name] : ''
 const validEmail = (email) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const validPassword = (password) => password.length >= 12 && Buffer.byteLength(password, 'utf8') <= 72;
 
-export function createAuth(database, { limit = 15 } = {}) {
+export function createAuth(database, { limit = 15, sendResetEmail = createResetEmailSender() } = {}) {
   const router = Router();
   const attemptOptions = {
     windowMs: 15 * 60 * 1000,
@@ -58,6 +60,8 @@ export function createAuth(database, { limit = 15 } = {}) {
   };
   const attempts = rateLimit(attemptOptions);
   const accountAttempts = rateLimit(attemptOptions);
+  const resetRequests = rateLimit({ ...attemptOptions, limit: 5 });
+  const resetAttempts = rateLimit(attemptOptions);
 
   async function readUser(request) {
     const tokenHash = sessionHash(request);
@@ -86,6 +90,77 @@ export function createAuth(database, { limit = 15 } = {}) {
 
   router.get('/session', async (request, response) => {
     response.json({ user: await readUser(request) });
+  });
+
+  router.post('/forgot-password', resetRequests, async (request, response) => {
+    const email = field(request.body, 'email').trim().toLowerCase();
+    if (!validEmail(email)) return response.status(400).json({ error: 'Enter a valid email address.' });
+    if (!sendResetEmail) return response.status(503).json({ error: 'Password reset email is temporarily unavailable.' });
+
+    // Wait through the provider's timeout window even for unmatched emails.
+    const minimumResponseTime = delay(RESET_EMAIL_TIMEOUT_MS + 300);
+    const token = randomBytes(32).toString('base64url');
+    const [[candidate]] = await database.execute('SELECT id, email FROM users WHERE email = ?', [email]);
+    const recipient = candidate && await withTransaction(database, async (connection) => {
+      const [[account]] = await connection.execute(
+        'SELECT id, email FROM users WHERE id = ? FOR UPDATE', [candidate.id]
+      );
+      if (!account || account.email !== candidate.email) return null;
+      const [[recent]] = await connection.execute(
+        `SELECT user_id FROM password_reset_tokens
+         WHERE user_id = ? AND requested_at > TIMESTAMPADD(SECOND, -60, UTC_TIMESTAMP(3)) FOR UPDATE`, [account.id]
+      );
+      if (recent) return null;
+      const tokenHash = hashToken(token);
+      await connection.execute(
+        `INSERT INTO password_reset_tokens (user_id, token_hash, requested_at, expires_at)
+         VALUES (?, ?, UTC_TIMESTAMP(3), TIMESTAMPADD(MINUTE, 30, UTC_TIMESTAMP(3)))
+         ON DUPLICATE KEY UPDATE token_hash = ?, requested_at = UTC_TIMESTAMP(3),
+           expires_at = TIMESTAMPADD(MINUTE, 30, UTC_TIMESTAMP(3))`, [account.id, tokenHash, tokenHash]
+      );
+      return account.email;
+    });
+
+    if (recipient) {
+      try {
+        await sendResetEmail(recipient, token);
+      } catch {
+        console.error('MangaVerse could not send a password reset email. Check mail provider configuration and delivery.');
+      }
+    }
+    await minimumResponseTime;
+    response.status(202).json({ message: 'If an account uses that email, you’ll receive a password reset link.' });
+  });
+
+  router.post('/reset-password', resetAttempts, async (request, response) => {
+    const token = field(request.body, 'token');
+    const password = field(request.body, 'password');
+    const invalidLink = () => response.status(400).json({ error: 'That reset link is invalid or expired. Request a new link.' });
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return invalidLink();
+    if (!validPassword(password)) {
+      return response.status(400).json({ error: 'Use at least 12 characters and at most 72 UTF-8 bytes.' });
+    }
+    const tokenHash = hashToken(token);
+    const [[candidate]] = await database.execute(
+      'SELECT user_id FROM password_reset_tokens WHERE token_hash = ? AND expires_at > UTC_TIMESTAMP(3)', [tokenHash]
+    );
+    if (!candidate) return invalidLink();
+
+    const changed = await withTransaction(database, async (connection) => {
+      const id = candidate.user_id;
+      const [[account]] = await connection.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [id]);
+      const [[reset]] = await connection.execute(
+        `SELECT user_id FROM password_reset_tokens
+         WHERE user_id = ? AND token_hash = ? AND expires_at > UTC_TIMESTAMP(3) FOR UPDATE`, [id, tokenHash]
+      );
+      if (!account || !reset) return false;
+      await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(password, BCRYPT_ROUNDS), id]);
+      await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [id]);
+      await connection.execute('DELETE FROM sessions WHERE user_id = ?', [id]);
+      return true;
+    });
+    if (!changed) return invalidLink();
+    response.status(204).end();
   });
 
   router.get('/account', requireUser, async (request, response) => {
@@ -126,6 +201,7 @@ export function createAuth(database, { limit = 15 } = {}) {
       await updateAccount(request, response, async (connection, account, tokenHash) => {
         if (email !== account.email) {
           await connection.execute('UPDATE users SET email = ? WHERE id = ?', [email, account.id]);
+          await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [account.id]);
           await connection.execute('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [account.id, tokenHash]);
         }
         return { email };
@@ -147,6 +223,7 @@ export function createAuth(database, { limit = 15 } = {}) {
       }
       await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?',
         [await bcrypt.hash(password, BCRYPT_ROUNDS), account.id]);
+      await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [account.id]);
       await connection.execute('DELETE FROM sessions WHERE user_id = ?', [account.id]);
       return { token: await issueSession(connection, request, account.id) };
     });

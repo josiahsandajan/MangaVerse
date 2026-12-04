@@ -22,7 +22,7 @@ const historySelect = `SELECT s.id AS storyId, s.title, s.format, h.chapter, ${u
   FROM reading_history AS h JOIN stories AS s ON s.id = h.story_id WHERE h.user_id = ?`;
 const historyExportPageSize = 500;
 
-export function createApp(database, { publicOrigin, trustProxy, authLimit, staticDir = dist } = {}) {
+export function createApp(database, { publicOrigin, trustProxy, authLimit, sendResetEmail, staticDir = dist } = {}) {
   const app = express();
   app.disable('x-powered-by');
   if (trustProxy) app.set('trust proxy', trustProxy);
@@ -48,7 +48,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, stati
     next();
   });
   api.use(express.json({ limit: '16kb' }));
-  const { router: auth, requireUser, requireAdmin, readUser } = createAuth(database, { limit: authLimit });
+  const { router: auth, requireUser, requireAdmin, readUser } = createAuth(database, { limit: authLimit, sendResetEmail });
   api.use('/auth', auth);
   api.use('/profiles', createProfiles(database, { readUser, requireUser }));
   api.use('/notifications', createNotifications(database, requireUser));

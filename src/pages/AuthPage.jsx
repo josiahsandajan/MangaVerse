@@ -68,6 +68,11 @@ export default function AuthPage({ register = false }) {
               minLength={register ? 12 : undefined}
               autoComplete={register ? 'new-password' : 'current-password'}
               helperText={register ? 'Use at least 12 characters.' : undefined} />
+            {!register && (
+              <Link to="/forgot-password" className="inline-block text-sm font-semibold text-[var(--mv-accent-text)] underline underline-offset-4">
+                Forgot password?
+              </Link>
+            )}
             <Button type="submit" size="lg" loading={pending} className="w-full">
               {register ? 'Create account' : 'Sign in'}
             </Button>

@@ -10,7 +10,7 @@ MangaVerse centralizes different stories and their adaptations into one discover
 
 - Browse a MySQL-backed catalog and search by title, alternate title, author, or genre. Filter by format, genre, and free reading link availability, and sort by title or chapter count. **Back to Browse** on a story returns to the search, filters, and page you opened it from.
 - Open **Other editions** on a grouped story to find related adaptations. Each edition has its own reading links and progress.
-- Register, sign in, and open story details and external reading links.
+- Register, sign in, and use **Account settings** to change your email or password, choose a theme, and sign out other sessions. **Forgot password?** sends a reset link when mail is configured.
 - Open **My profile** from the account menu to edit your public bio. Open other readers' profiles from comments and reviews. An **Admin** badge identifies administrators on their profiles and posts.
 - Follow or unfollow readers from their profiles. Open the follower or following count to see the readers in that list.
 - Open **Notifications** from the account menu to see your latest 30 new-follower notifications. Mark alerts as read individually or all at once.
@@ -83,6 +83,18 @@ Use a Node.js host with HTTPS and a reachable MySQL 8.0+ database. Set the datab
 1. Install build dependencies with `npm ci --include=dev` and build with `npm run build`.
 2. Run `npm run db:setup` against the deployment database.
 3. Start with `npm start`. Express serves the frontend and API from the same origin. Use `GET /api/health` to check the database connection.
+
+### Password reset email
+
+Run the database setup command for the target environment before deploying this change. It creates `password_reset_tokens` on existing databases, and works for local MySQL and hosted TiDB. Configure these server-side variables in local `.env` or the matching Vercel environment.
+
+| Variable | Value |
+| --- | --- |
+| `RESEND_API_KEY` | Resend sending API key. Keep this secret. |
+| `PASSWORD_RESET_FROM` | An address on your verified sending domain, such as `MangaVerse <accounts@example.com>`. Disable click tracking for the sending domain. |
+| `PASSWORD_RESET_ORIGIN` | The exact app origin for links in that environment, such as `https://mangaverse.example.com`. For local development, use the local Vite origin. |
+
+Redeploy Vercel after adding the variables. With a test account, request a reset from **Sign in → Forgot password?**, open the email, and sign in with the new password. The smoke suite tests recovery using an in-memory mail sender. Live delivery requires a configured provider.
 
 Public registration creates reader accounts. Administrator access can only be assigned directly by the database operator. Administrators can use **Add a story** in the account menu to publish catalog entries. Open **Edit story → Free reading sources** to add, update, or remove links. New and updated links require HTTPS and the admin’s confirmation that the provider offers free reading. Enter the same **Edition group** key on each related entry to link them. From **Moderation**, admins can browse and remove comments and reviews. They can also remove comments directly from story or chapter discussions.
 

@@ -9,7 +9,7 @@ import { isReadingComplete, isReadingInProgress, matchesCatalogSearch } from '..
 import { createCsv } from '../src/data/csv.js';
 
 const tables = [
-  'users', 'sessions', 'stories', 'story_edition_members', 'reading_sources',
+  'users', 'sessions', 'password_reset_tokens', 'stories', 'story_edition_members', 'reading_sources',
   'reading_progress', 'reading_history', 'reading_lists', 'reading_list_items',
   'user_profiles', 'user_follows', 'follow_notifications',
   'story_reviews', 'discussion_comments', 'discussion_comment_votes', 'reader_reports',
@@ -29,7 +29,7 @@ async function createFixtures(connection) {
   }
 }
 
-async function runChecks(base, connection) {
+async function runChecks(base, connection, resetEmails) {
   assert.equal(createCsv(['Title', 'Place'], [['Café, "月"\nVol. 2', 3], [' =Title', null]]),
     '\uFEFF"Title","Place"\r\n"Café, ""月""\nVol. 2","3"\r\n"\t =Title",""\r\n');
   for (const text of ['+title', '-title', '@title', '\t=title', '\uFF1Dtitle']) {
@@ -399,6 +399,31 @@ async function runChecks(base, connection) {
   await request(`${followers}?after=bad%20cursor`, 400);
   await request('/profiles/UnknownReader/connections/followers', 404);
   console.log('Passed public profile connections, pagination, and validation checks.');
+
+  const forgot = (email) => request('/auth/forgot-password', 202, { method: 'POST', body: { email } });
+  const reset = (token, expectedStatus) => request('/auth/reset-password', expectedStatus, {
+    method: 'POST', body: { token, password: 'Recovered-smoke-password' },
+  });
+  const unknownResponse = await forgot('unknown@example.invalid');
+  assert.equal(resetEmails.length, 0);
+  assert.deepEqual(await forgot(credentials.email), unknownResponse);
+  assert.equal(resetEmails[0].email, credentials.email);
+  assert.deepEqual(await forgot(credentials.email), unknownResponse);
+  assert.equal(resetEmails.length, 1);
+
+  const expiredToken = resetEmails[0].token;
+  await connection.execute(`UPDATE password_reset_tokens SET requested_at = '2000-01-01', expires_at = '2000-01-01' WHERE user_id = ?`, [user.id]);
+  await reset(expiredToken, 400);
+  await forgot(credentials.email);
+  const token = resetEmails[1].token;
+  assert.notEqual(token, expiredToken);
+  await request('/auth/login', 200, { method: 'POST', body: credentials });
+  await reset(token, 204);
+  await reset(token, 400);
+  assert.equal((await request('/auth/session', 200)).user, null);
+  await request('/auth/login', 401, { method: 'POST', body: credentials });
+  await request('/auth/login', 200, { method: 'POST', body: { ...credentials, password: 'Recovered-smoke-password' } });
+  console.log('Passed password recovery, account privacy, email cooldown, token expiry, single use, and session revocation checks.');
 }
 
 async function checkUnavailableDatabase() {
@@ -442,9 +467,13 @@ try {
       };
     },
   };
-  server = createApp(database).listen(0, '127.0.0.1');
+  const resetEmails = [];
+  server = createApp(database, {
+    authLimit: 30,
+    sendResetEmail: async (email, token) => { resetEmails.push({ email, token }); },
+  }).listen(0, '127.0.0.1');
   await once(server, 'listening');
-  await runChecks(`http://127.0.0.1:${server.address().port}`, connection);
+  await runChecks(`http://127.0.0.1:${server.address().port}`, connection, resetEmails);
 } finally {
   if (server) await new Promise((resolve) => server.close(resolve));
   connection?.release();
