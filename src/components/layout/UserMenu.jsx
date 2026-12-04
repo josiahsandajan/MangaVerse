@@ -25,7 +25,7 @@ export function UserMenu({ open, onOpenChange }) {
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [open, onOpenChange]);
 
-  if (loading) return <span className="inline-block h-10 w-16" aria-hidden="true" />;
+  if (loading) return <span className="block h-11 w-16" aria-hidden="true" />;
 
   if (!user) {
     return (

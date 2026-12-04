@@ -119,7 +119,7 @@ export default function BrowsePage() {
 
       <section aria-labelledby="browse-results">
         <div className="mb-4 space-y-3 sm:mb-6">
-          <form role="search" aria-label="Browse stories" className="flex max-w-3xl items-end gap-2"
+          <form role="search" aria-label="Browse stories" className="flex items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               const input = searchInput.current;
@@ -134,11 +134,13 @@ export default function BrowsePage() {
           </form>
           {data && (
             <>
-              <Button variant="outline" className="lg:hidden" aria-expanded={filtersOpen} aria-controls="browse-filters"
-                onClick={() => setFiltersOpen((open) => !open)}>
-                {filtersOpen ? 'Hide filters' : 'Filters'}{activeFilters.length > 0 && ` (${activeFilters.length})`}
-              </Button>
-              <div id="browse-filters" className={`${filtersOpen ? 'grid' : 'hidden'} items-end gap-3 border border-[var(--mv-border)] bg-[var(--mv-surface)] p-3 sm:grid-cols-2 lg:grid lg:grid-cols-4`}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 md:hidden">
+                <Button variant="outline" className="min-h-11" aria-expanded={filtersOpen} aria-controls="browse-filters"
+                  onClick={() => setFiltersOpen((open) => !open)}>
+                  {filtersOpen ? 'Hide filters' : 'Filters'}{activeFilters.length > 0 && ` (${activeFilters.length})`}
+                </Button>
+              </div>
+              <div id="browse-filters" className={`${filtersOpen ? 'grid' : 'hidden'} items-end gap-3 border border-[var(--mv-border)] bg-[var(--mv-surface)] p-3 sm:grid-cols-2 md:grid lg:grid-cols-4`}>
                 <Select label="Collection" value={collection ? collectionKey : ''} options={COLLECTION_OPTIONS}
                   onChange={(event) => updateBrowseParams({ sort: event.target.value })} />
                 <Select label="Format" value={format}
@@ -149,11 +151,11 @@ export default function BrowsePage() {
                   onChange={(event) => updateBrowseParams({ genre: event.target.value })} />
                 <Select label="Sort by" value={order ? requestedOrder : ''} options={ORDER_OPTIONS}
                   onChange={(event) => updateBrowseParams({ order: event.target.value })} />
-                {!freeReadingCollection && (
-                  <Checkbox className="sm:col-span-full" name="free" label="Free reading links only" checked={freeReadingOnly}
-                    onChange={(event) => updateBrowseParams({ free: event.target.checked ? '1' : '' })} />
-                )}
               </div>
+              {!freeReadingCollection && (
+                <Checkbox name="free" label="Free reading links only" checked={freeReadingOnly}
+                  onChange={(event) => updateBrowseParams({ free: event.target.checked ? '1' : '' })} />
+              )}
             </>
           )}
         </div>
@@ -173,9 +175,10 @@ export default function BrowsePage() {
         {activeFilters.length > 0 && (
           <ul aria-label="Applied filters" className="mb-4 flex flex-wrap items-center gap-2">
             {activeFilters.map(({ label, updates }) => (
-              <li key={Object.keys(updates)[0]}>
-                <Button variant="outline" size="sm" aria-label={`Remove ${label} filter`} onClick={() => removeFilters(updates)}>
-                  <span aria-hidden="true">[x]</span> {label}
+              <li key={Object.keys(updates)[0]} className="min-w-0 max-w-full">
+                <Button variant="outline" size="sm" className="h-auto min-h-9 max-w-full py-1.5 text-left"
+                  aria-label={`Remove ${label} filter`} onClick={() => removeFilters(updates)}>
+                  <span aria-hidden="true" className="shrink-0">[x]</span><span className="min-w-0 wrap-anywhere">{label}</span>
                 </Button>
               </li>
             ))}

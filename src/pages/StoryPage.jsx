@@ -155,9 +155,9 @@ function StoryContent({ story, hash, state }) {
           )}
         </div>
       </header>
-      <nav aria-label="Story sections" className="flex flex-wrap gap-2">
+      <nav aria-label="Story sections" className="grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4">
         {STORY_SECTIONS.map(([sectionId, label]) => (
-          <Button key={sectionId} as={Link} to={{ hash: `#${sectionId}` }} state={state} size="sm"
+          <Button key={sectionId} as={Link} to={{ hash: `#${sectionId}` }} state={state} size="sm" className="h-auto min-h-11 py-2 text-center"
             variant={hash === `#${sectionId}` ? 'secondary' : 'outline'}
             aria-current={hash === `#${sectionId}` ? 'location' : undefined}>
             {label}

@@ -40,7 +40,7 @@ export function HeaderSearch({ open, onOpenChange }) {
         Search
       </Button>
       <form id="header-catalog-search" hidden={!open} role="search" aria-label="Search catalog" onSubmit={handleSubmit}
-        className="absolute inset-x-0 top-full z-50 flex items-center gap-2 border border-[var(--mv-border-strong)] bg-[var(--mv-surface)] p-3 shadow-[var(--mv-shadow-md)] lg:inset-x-auto lg:right-0 lg:mt-2 lg:w-96">
+        className="absolute inset-x-0 top-full z-50 grid grid-cols-2 items-center gap-2 border border-[var(--mv-border-strong)] bg-[var(--mv-surface)] p-3 shadow-[var(--mv-shadow-md)] sm:flex lg:inset-x-auto lg:right-0 lg:mt-2 lg:w-96">
         <input
           ref={inputRef}
           type="search"
@@ -49,7 +49,7 @@ export function HeaderSearch({ open, onOpenChange }) {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search catalog"
           aria-label="Search catalog"
-          className="h-10 min-w-0 flex-1 border border-[var(--mv-border-strong)] bg-[var(--mv-surface-subtle)] px-2 text-sm text-[var(--mv-text-primary)] placeholder:text-[var(--mv-text-muted)] outline-none focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)]"
+          className="col-span-full h-11 w-full min-w-0 flex-1 border border-[var(--mv-border-strong)] bg-[var(--mv-surface-subtle)] px-2 text-base text-[var(--mv-text-primary)] placeholder:text-[var(--mv-text-muted)] outline-none focus:border-[var(--mv-accent)] focus:ring-2 focus:ring-[var(--mv-accent-ring)] sm:text-sm"
         />
         <Button type="submit" size="sm" className="mv-toolbar-action" disabled={!query.trim()}>Search</Button>
         <Button size="sm" variant="outline" onClick={handleClose} className="mv-toolbar-action">Close search</Button>
