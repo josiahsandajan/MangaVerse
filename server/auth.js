@@ -14,7 +14,7 @@ const COOKIE_OPTIONS = {
   secure: process.env.NODE_ENV === 'production',
   path: '/',
 };
-const SESSION_DAYS = 7;
+const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 const BCRYPT_ROUNDS = 12;
 const dummyHash = await bcrypt.hash(randomBytes(32).toString('hex'), BCRYPT_ROUNDS);
 
@@ -30,15 +30,17 @@ async function issueSession(connection, request, userId) {
   if (previous) await connection.execute('DELETE FROM sessions WHERE token_hash = ?', [previous]);
 
   const token = randomBytes(32).toString('base64url');
+  // Bind a UTC DATETIME(3) value directly for TiDB compatibility.
+  const expiresAt = new Date(Date.now() + SESSION_DURATION_MS).toISOString().slice(0, 23).replace('T', ' ');
   await connection.execute(
-    `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, TIMESTAMPADD(DAY, ${SESSION_DAYS}, UTC_TIMESTAMP(3)))`,
-    [hashToken(token), userId]
+    'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
+    [hashToken(token), userId, expiresAt]
   );
   return token;
 }
 
 function sendSession(response, token, user, status = 200) {
-  response.cookie(COOKIE_NAME, token, { ...COOKIE_OPTIONS, maxAge: SESSION_DAYS * 86400000 });
+  response.cookie(COOKIE_NAME, token, { ...COOKIE_OPTIONS, maxAge: SESSION_DURATION_MS });
   response.status(status).json({ user });
 }
 
