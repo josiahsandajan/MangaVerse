@@ -276,7 +276,13 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, sendR
     if (error.status === 400 || error.status === 413) {
       return response.status(error.status).json({ error: 'Invalid request body.' });
     }
-    console.error('MangaVerse request failed:', error.code ?? error.name);
+
+    console.error('MangaVerse request failed:', {
+      code: error.code ?? error.name,
+      errno: error.errno,
+      sqlMessage: error.sqlMessage,
+    });
+
     response.status(500).json({ error: 'The service is temporarily unavailable. Please try again.' });
   });
   return app;
