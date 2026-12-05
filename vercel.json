@@ -5,10 +5,10 @@
   "outputDirectory": "dist",
   "routes": [
     {
-      "src": "^(/api(?:/.*)?)$",
+      "src": "^/(api(?:/.*)?)$",
       "dest": "/api/router",
       "transforms": [
-        { "type": "request.path", "op": "set", "args": "$1" }
+        { "type": "request.path", "op": "set", "args": "/$1" }
       ]
     },
     { "handle": "filesystem" },

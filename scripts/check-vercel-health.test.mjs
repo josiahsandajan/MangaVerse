@@ -72,12 +72,14 @@ test('Vercel dispatches the complete API pathname to one function before the SPA
   const [api, filesystem, spa] = routes;
   const match = new RegExp(api.src);
   assert.equal(api.dest, '/api/router');
-  assert.deepEqual(api.transforms, [{ type: 'request.path', op: 'set', args: '$1' }]);
+  const [transform] = api.transforms;
+  assert.deepEqual(transform, { type: 'request.path', op: 'set', args: '/$1' });
   assert.equal(api.methods, undefined);
   assert.equal(filesystem.handle, 'filesystem');
   for (const path of ['/api/health', '/api/stories', '/api/stories/one-piece', '/api/auth/session',
     '/api/library/history/recent', '/api/missing-vercel-test/nested']) {
-    assert.equal(match.exec(path)?.[1], path);
+    assert.match(path, match);
+    assert.equal(path.replace(match, transform.args), path);
     assert.doesNotMatch(path, new RegExp(spa.src));
   }
   assert.equal(spa.dest, '/index.html');
