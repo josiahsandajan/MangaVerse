@@ -339,6 +339,7 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    let registrationStep = 'users';
     try {
       const { token, user, verification } = await withTransaction(database, async (connection) => {
         const [result] = await connection.execute(
@@ -346,12 +347,19 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
           [username, email, passwordHash]
         );
         const user = { id: result.insertId, username, role: 'reader' };
+        registrationStep = 'account_email_codes';
         const verification = emailAvailable ? await codes.requestCode(connection, user.id, 'email-verification') : null;
+        registrationStep = 'sessions';
         return { user, token: await issueSession(connection, request, user.id), verification };
       });
       const verificationSent = verification?.code ? await deliverCode(email, verification.code, 'email-verification') : false;
       sendSession(response, token, { ...user, verificationSent }, 201);
     } catch (error) {
+      if (process.env.VERCEL_ENV === 'preview' && error.code === 'ER_DATA_TOO_LONG') {
+        const column = /\bcolumn '(username|email|password_hash|purpose|salt|code_hash|session_hash|grant_hash|token_hash)'/i
+          .exec(error.sqlMessage ?? '')?.[1];
+        console.error('Registration column rejected:', registrationStep, column ?? 'unknown');
+      }
       if (error.code !== 'ER_DUP_ENTRY') throw error;
       response.status(409).json({ error: 'That username or email is already in use.' });
     }
