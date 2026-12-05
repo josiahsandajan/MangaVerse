@@ -328,34 +328,62 @@ export function createAuth(database, { limit = 15, sendResetEmail = createResetE
     });
   });
 
+  
   router.post('/register', attempts, async (request, response) => {
     const username = field(request.body, 'username').trim();
     const email = field(request.body, 'email').trim().toLowerCase();
     const password = field(request.body, 'password');
+
     if (!/^[A-Za-z0-9_]{3,24}$/.test(username) || !validEmail(email) || !validPassword(password)) {
       return response.status(400).json({
-        error: 'Use a valid email, a 3–24 character username (letters, numbers, underscores), and a password of at least 12 characters and at most 72 UTF-8 bytes.',
+        error: 'Use a valid email, a 3-24 character username (letters, numbers, underscores), and a password of at least 12 characters and at most 72 UTF-8 bytes.',
       });
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    let registrationStage = 'users.insert';
+
     try {
       const { token, user, verification } = await withTransaction(database, async (connection) => {
+        registrationStage = 'users.insert';
+
         const [result] = await connection.execute(
           'INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)',
           [username, email, passwordHash]
         );
+
         const user = { id: result.insertId, username, role: 'reader' };
-        const verification = emailAvailable ? await codes.requestCode(connection, user.id, 'email-verification') : null;
-        return { user, token: await issueSession(connection, request, user.id), verification };
+
+        registrationStage = 'account_email_codes.requestCode';
+        const verification = emailAvailable
+          ? await codes.requestCode(connection, user.id, 'email-verification')
+          : null;
+
+        registrationStage = 'sessions.issueSession';
+        const token = await issueSession(connection, request, user.id);
+
+        return { user, token, verification };
       });
-      const verificationSent = verification?.code ? await deliverCode(email, verification.code, 'email-verification') : false;
+
+      registrationStage = 'email.delivery';
+      const verificationSent = verification?.code
+        ? await deliverCode(email, verification.code, 'email-verification')
+        : false;
+
       sendSession(response, token, { ...user, verificationSent }, 201);
     } catch (error) {
+      console.error('MangaVerse registration failed:', {
+        stage: registrationStage,
+        code: error.code ?? error.name,
+        errno: error.errno,
+        sqlMessage: error.sqlMessage,
+      });
+
       if (error.code !== 'ER_DUP_ENTRY') throw error;
       response.status(409).json({ error: 'That username or email is already in use.' });
     }
   });
+
 
   router.post('/login', attempts, async (request, response) => {
     const email = field(request.body, 'email').trim().toLowerCase();
