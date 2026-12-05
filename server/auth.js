@@ -31,8 +31,8 @@ async function issueSession(connection, request, userId) {
 
   const token = randomBytes(32).toString('base64url');
   await connection.execute(
-    'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, TIMESTAMPADD(DAY, ?, UTC_TIMESTAMP(3)))',
-    [hashToken(token), userId, SESSION_DAYS]
+    `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, TIMESTAMPADD(DAY, ${SESSION_DAYS}, UTC_TIMESTAMP(3)))`,
+    [hashToken(token), userId]
   );
   return token;
 }
