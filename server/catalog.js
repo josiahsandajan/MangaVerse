@@ -1,4 +1,5 @@
 import { STARTER_COVER_URLS } from '../src/data/coverUrls.js';
+import { EXPANDED_COVER_URLS } from './expandedCoverUrls.js';
 
 export const STORY_COLUMNS = `
   s.id, s.title, s.alternate_titles AS alternateTitles, s.author, s.format, s.status, s.description,
@@ -10,7 +11,7 @@ export function presentStory(row) {
   return {
     ...row,
     alternateTitles: row.alternateTitles ?? [],
-    coverUrl: row.coverUrl ?? STARTER_COVER_URLS.get(row.id) ?? null,
+    coverUrl: row.coverUrl ?? STARTER_COVER_URLS.get(row.id) ?? EXPANDED_COVER_URLS.get(row.id) ?? null,
     rating: row.rating === null ? null : Number(row.rating),
     isNew: Boolean(row.isNew),
     isTrending: Boolean(row.isTrending),
