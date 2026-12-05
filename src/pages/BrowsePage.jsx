@@ -41,6 +41,7 @@ export default function BrowsePage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const { data, error, loading, retry } = useApiData('/stories');
   const catalog = data?.stories ?? [];
+  const catalogEmpty = catalog.length === 0;
   const sort = searchParams.get('sort');
   const collectionKey = sort === 'newest' ? 'ongoing' : sort;
   const collection = COLLECTIONS.get(collectionKey);
@@ -201,9 +202,11 @@ export default function BrowsePage() {
         ) : (
           <EmptyState
             icon={Search}
-            title="No stories found"
-            description="Try a different search or clear your filters."
-            action={(query || activeFilters.length > 0) && (
+            title={catalogEmpty ? 'The catalog is empty' : 'No stories found'}
+            description={catalogEmpty
+              ? 'Check back for new stories.'
+              : 'Try a different search or clear your filters.'}
+            action={!catalogEmpty && (query || activeFilters.length > 0) && (
               <Button variant="outline" onClick={() => removeFilters({ q: '', sort: '', format: '', genre: '', free: '' })}>
                 {query && activeFilters.length > 0 ? 'Clear search and filters' : query ? 'Clear search' : 'Clear filters'}
               </Button>
