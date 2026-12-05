@@ -33,6 +33,33 @@ const SHELF_OPTIONS = [
   { value: 'dropped', label: LIBRARY_SHELVES.dropped },
 ];
 
+function CopyStoryLink({ storyId }) {
+  const [result, setResult] = useState(null);
+
+  async function copyStoryLink() {
+    const url = new URL(`/story/${encodeURIComponent(storyId)}`, window.location.origin).href;
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setResult({ message: 'Story link copied.' });
+    } catch {
+      setResult({ message: 'Copy the story link from the field below.', url });
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button variant="outline" size="sm" onClick={copyStoryLink}>Copy story link</Button>
+      <p role="status" className={result ? 'text-sm text-[var(--mv-text-secondary)]' : 'sr-only'}>
+        {result?.message}
+      </p>
+      {result?.url && (
+        <Input label="Story link" value={result.url} readOnly onFocus={(event) => event.currentTarget.select()} />
+      )}
+    </div>
+  );
+}
+
 function ProgressForm({ story, progress, onSave }) {
   const [draftChapter, setDraftChapter] = useState(null);
   const [pending, setPending] = useState(null);
@@ -172,6 +199,7 @@ function StoryContent({ story, hash, state }) {
             onOpen={(chapter) => opening.recordChapter(chapter, 'shortcut')}
             navigationState={state} />
           <p role="status" className={shortcutNotice ? 'text-sm text-[var(--mv-text-secondary)]' : 'sr-only'}>{shortcutNotice}</p>
+          <CopyStoryLink storyId={story.id} />
           {story.description && <p className="max-w-prose whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed sm:text-base">{story.description}</p>}
           {story.genres.length > 0 && <ul aria-label="Genres" className="flex flex-wrap gap-2">
             {story.genres.map((genre) => <li className="min-w-0" key={genre}><Badge className="max-w-full wrap-anywhere">{genre}</Badge></li>)}
