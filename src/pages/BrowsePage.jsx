@@ -47,7 +47,7 @@ export default function BrowsePage() {
   const query = searchParams.get('q')?.trim() ?? '';
   const searchInput = useRef(null);
   const resultsHeading = useRef(null);
-  const paging = useRef(false);
+  const focusResults = useRef(false);
   const genres = [...new Set(catalog.flatMap((story) => story.genres))].sort((a, b) => a.localeCompare(b));
   const requestedFormat = searchParams.get('format');
   const format = Object.hasOwn(FORMAT_LABELS, requestedFormat) ? requestedFormat : '';
@@ -84,24 +84,26 @@ export default function BrowsePage() {
   }, [query]);
 
   useEffect(() => {
-    if (!paging.current) return;
-    paging.current = false;
+    if (!focusResults.current) return;
+    focusResults.current = false;
     resultsHeading.current?.focus({ preventScroll: true });
     resultsHeading.current?.scrollIntoView({ block: 'start' });
-  }, [page]);
+  }, [search]);
 
-  function updateBrowseParams(updates) {
+  function updateBrowseParams(updates, { moveFocus = false } = {}) {
     const next = new URLSearchParams(searchParams);
     next.delete('page');
     for (const [name, value] of Object.entries(updates)) {
       if (value) next.set(name, value);
       else next.delete(name);
     }
+    if (next.toString() === searchParams.toString()) return;
+    focusResults.current = moveFocus;
     setSearchParams(next);
   }
 
   function goToPage(nextPage) {
-    paging.current = true;
+    focusResults.current = true;
     const next = new URLSearchParams(searchParams);
     if (nextPage === 1) next.delete('page');
     else next.set('page', String(nextPage));
@@ -125,10 +127,10 @@ export default function BrowsePage() {
               const input = searchInput.current;
               const value = input?.value.trim() ?? '';
               if (input) input.value = value;
-              updateBrowseParams({ q: value });
+              updateBrowseParams({ q: value }, { moveFocus: true });
               setFiltersOpen(false);
             }}>
-            <Input ref={searchInput} name="q" type="search" label="Search stories" className="min-w-0 flex-1"
+            <Input ref={searchInput} name="q" type="search" enterKeyHint="search" label="Search stories" className="min-w-0 flex-1"
               placeholder="Title, author, or genre" defaultValue={query} />
             <Button type="submit" size="lg" className="shrink-0">Search</Button>
           </form>
@@ -161,7 +163,7 @@ export default function BrowsePage() {
         </div>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
           <div className="min-w-0">
-            <h2 id="browse-results" ref={resultsHeading} tabIndex={-1} className="text-xl font-bold text-[var(--mv-text-primary)]">
+            <h2 id="browse-results" ref={resultsHeading} tabIndex={-1} className="scroll-mt-24 text-xl font-bold text-[var(--mv-text-primary)]">
               {query ? 'Search results' : collection?.title ?? 'All stories'}
             </h2>
             <p role="status" className="mt-1 wrap-anywhere text-sm text-[var(--mv-text-secondary)]">
@@ -201,6 +203,11 @@ export default function BrowsePage() {
             icon={Search}
             title="No stories found"
             description="Try a different search or clear your filters."
+            action={(query || activeFilters.length > 0) && (
+              <Button variant="outline" onClick={() => removeFilters({ q: '', sort: '', format: '', genre: '', free: '' })}>
+                {query && activeFilters.length > 0 ? 'Clear search and filters' : query ? 'Clear search' : 'Clear filters'}
+              </Button>
+            )}
           />
         )}
         {!loading && !error && pageCount > 1 && (

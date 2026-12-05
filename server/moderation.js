@@ -45,7 +45,7 @@ export function createModeration(database, { requireAdmin, validStoryId }) {
     if (typeof page !== 'string' || !positiveId(page)) {
       return response.status(400).json({ error: 'Invalid report page.' });
     }
-    const [rows] = await database.execute(
+    const [rows] = await database.query(
       `SELECT p.id, p.story_id AS storyId, p.kind, p.target_id AS targetId, p.reason, CONVERT_TZ(p.created_at, @@session.time_zone, '+00:00') AS createdAt,
          s.title, COALESCE(c.body, r.body) AS body, rs.provider, rs.url
        FROM reader_reports AS p JOIN stories AS s ON s.id = p.story_id
@@ -83,7 +83,7 @@ export function createModeration(database, { requireAdmin, validStoryId }) {
           r.contains_spoilers AS containsSpoilers, CONVERT_TZ(r.updated_at, @@session.time_zone, '+00:00') AS activityAt
          FROM story_reviews AS r JOIN stories AS s ON s.id = r.story_id JOIN users AS u ON u.id = r.user_id
          ORDER BY r.updated_at DESC, r.user_id DESC, r.story_id LIMIT ? OFFSET ?`;
-    const [rows] = await database.execute(query, [PAGE_SIZE + 1, (Number(page) - 1) * PAGE_SIZE]);
+    const [rows] = await database.query(query, [PAGE_SIZE + 1, (Number(page) - 1) * PAGE_SIZE]);
 
     response.json({
       entries: rows.slice(0, PAGE_SIZE).map((row) => ({ ...row, containsSpoilers: Boolean(row.containsSpoilers) })),

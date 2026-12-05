@@ -123,7 +123,7 @@ export function createApp(database, { publicOrigin, trustProxy, authLimit, sendR
       chapter = Number(match[2]);
     }
     // A chapter can be reopened during export. Its primary key stays in the same position.
-    const [rows] = await database.execute(
+    const [rows] = await database.query(
       `${historySelect} AND (h.story_id, h.chapter) > (?, ?) ORDER BY h.story_id, h.chapter LIMIT ?`,
       [request.user.id, storyId, chapter, historyExportPageSize + 1]
     );

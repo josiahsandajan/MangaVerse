@@ -58,7 +58,7 @@ export function createProfiles(database, { readUser, requireUser }) {
     if (!profile) return response.status(404).json({ error: 'Profile not found.' });
 
     const followers = direction === 'followers';
-    const [rows] = await database.execute(
+    const [rows] = await database.query(
       `SELECT u.username, (u.role = 'admin') AS isAdmin FROM user_follows AS f
        JOIN users AS u ON u.id = f.${followers ? 'follower_id' : 'followed_id'}
        WHERE f.${followers ? 'followed_id' : 'follower_id'} = ? AND u.username > ?

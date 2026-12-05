@@ -31,7 +31,8 @@ export function createReviews(database, { readUser, requireUser, validStoryId })
     );
     const pageCount = Math.max(1, Math.ceil(count / PAGE_SIZE));
     const page = Math.min(requested, pageCount);
-    const [rows] = await database.execute(
+    // TiDB rejects LIMIT/OFFSET parameters in prepared statements. query() escapes values client-side.
+    const [rows] = await database.query(
       `SELECT ${REVIEW_COLUMNS} FROM story_reviews AS r JOIN users AS u ON u.id = r.user_id
        WHERE r.story_id = ? ORDER BY r.updated_at DESC, r.user_id DESC LIMIT ? OFFSET ?`,
       [id, PAGE_SIZE, (page - 1) * PAGE_SIZE]

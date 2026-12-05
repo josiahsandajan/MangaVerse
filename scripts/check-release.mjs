@@ -51,6 +51,9 @@ async function checkRelease() {
   assert.equal(story.id, 'one-piece');
   assert.equal(story.title, 'One Piece');
   assert.ok(story.sources.some(({ url }) => url.startsWith('https://')), 'One Piece has no HTTPS reading source.');
+  const storyApiPath = '/api/stories/' + encodeURIComponent(story.id);
+  assert.ok(Array.isArray((await json(storyApiPath + '/reviews')).reviews), 'Story reviews did not load.');
+  assert.ok(Array.isArray((await json(storyApiPath + '/discussions/0')).comments), 'Story discussion did not load.');
   console.log(`Catalog and database passed (${stories.length} titles).`);
 
   for (const path of ['/', '/browse', storyPath, '/library', '/login', '/forgot-password', '/reset-password', '/settings']) {

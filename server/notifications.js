@@ -30,7 +30,7 @@ export function createNotifications(database, requireUser) {
     const before = request.query.before === undefined ? MAX_NOTIFICATION_ID + 1 : notificationId(request.query.before);
     if (before === null) return response.status(400).json({ error: 'Invalid notification page.' });
     const [[notifications], unreadCount] = await Promise.all([
-      database.execute(
+      database.query(
         `SELECT n.id, u.username, ${utcTimestampSql('n.created_at')} AS createdAt, (n.read_at IS NOT NULL) AS isRead
          FROM follow_notifications AS n JOIN users AS u ON u.id = n.actor_id
          WHERE n.recipient_id = ? AND n.id < ? ORDER BY n.id DESC LIMIT ?`,

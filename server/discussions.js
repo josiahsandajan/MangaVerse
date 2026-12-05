@@ -47,7 +47,7 @@ export function createDiscussions(database, { readUser, requireUser, validStoryI
     const before = request.query.before === undefined ? MAX_ID + 1 : positiveId(request.query.before);
     if (before === null) return response.status(400).json({ error: 'Invalid comment page.' });
     const user = await readUser(request);
-    const [rows] = await database.execute(
+    const [rows] = await database.query(
       `SELECT c.id, c.user_id AS userId, u.username, c.body, c.contains_spoilers AS containsSpoilers,
         CONVERT_TZ(c.created_at, @@session.time_zone, '+00:00') AS createdAt, (u.role = 'admin') AS isAdmin,
         c.reply_to_id AS replyTo
