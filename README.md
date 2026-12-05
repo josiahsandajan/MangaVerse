@@ -27,7 +27,9 @@ MangaVerse centralizes different stories and their adaptations into one discover
 - Report broken reading links or flag an unmarked spoiler, spam, or harassment. Admins review reports in **Moderation**, under **Reader reports**.
 - Switch between light and dark themes.
 
-The starter catalog includes 16 fictional examples and four titles with external sources. MangaVerse stores catalog metadata, links, and progress. The source sites serve the reading content.
+The starter catalog includes 100 curated editions, 16 fictional examples, and four titles with external sources. The curated additions include selections from the [MANGA Plus ranking](https://mangaplus.shueisha.co.jp/ranking/hottest) and [WEBTOON Originals rankings](https://www.webtoons.com/en/ranking/originals). These are editorial selections alongside established titles. MangaVerse stores catalog metadata, links, and progress. The source sites serve the reading content.
+
+For an existing database, run `node --env-file=.env server/setup.js --expand-catalog` with its configured environment file. This adds missing curated titles without running a schema migration or overwriting existing entries. New catalog-only entries have no reading links, chapter counts, or ratings until those details are verified.
 
 Open **Free reading links** on Home or Browse to find the linked titles. **Mother of Learning** is available in full on Royal Road. **One Piece** links to MANGA Plus. **Tower of God** and **Omniscient Reader** link to WEBTOON, with direct links for Episodes 1 and 2. Providers set free chapter availability. Run `npm run db:setup` to add new starter titles to an existing database.
 

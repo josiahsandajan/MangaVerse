@@ -3,10 +3,14 @@ import { MOCK_STORIES } from '../src/data/mockStories.js';
 import { STARTER_READING_SOURCES } from '../src/data/chapterLinks.js';
 import { isReadingUrl } from './catalog.js';
 import { createDatabase, withTransaction } from './db.js';
+import { EXPANDED_CATALOG } from './expandedCatalog.js';
 
 const args = process.argv.slice(2);
 const schemaOnly = args.length === 1 && args[0] === '--schema-only';
-if (args.length && !schemaOnly) throw new Error('Usage: node server/setup.js [--schema-only]');
+const expansionOnly = args.length === 1 && args[0] === '--expand-catalog';
+if (args.length && !schemaOnly && !expansionOnly) {
+  throw new Error('Usage: node server/setup.js [--schema-only | --expand-catalog]');
+}
 
 const linkedStories = [
   {
@@ -98,8 +102,12 @@ async function migrateSchema(database) {
 }
 
 async function seedCatalog(database) {
-  const stories = [...linkedStories, ...MOCK_STORIES];
-  await withTransaction(database, async (connection) => {
+  const stories = expansionOnly ? EXPANDED_CATALOG : [...linkedStories, ...MOCK_STORIES, ...EXPANDED_CATALOG];
+  return withTransaction(database, async (connection) => {
+    let inserted = 0;
+    const [[{ nextOrder }]] = expansionOnly
+      ? await connection.query('SELECT COALESCE(MAX(display_order) + 1, 0) AS nextOrder FROM stories')
+      : [[{ nextOrder: 0 }]];
     for (const [index, story] of stories.entries()) {
       try {
         await connection.execute(
@@ -109,13 +117,14 @@ async function seedCatalog(database) {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [story.id, story.title, story.author, story.format, story.status, story.description ?? null,
             story.coverGradient, JSON.stringify(story.genres), story.chapters, story.rating ?? null,
-            Boolean(story.isNew), Boolean(story.isTrending), index]
+            Boolean(story.isNew), Boolean(story.isTrending), Number(nextOrder) + index]
         );
       } catch (error) {
         if (error.code !== 'ER_DUP_ENTRY') throw error;
         // Sources for existing stories may have been edited or removed in the admin form.
         continue;
       }
+      inserted += 1;
       for (const [provider, url] of story.sources ?? []) {
         if (!isReadingUrl(url)) throw new Error(`Invalid reading link for ${story.id}`);
         await connection.execute(
@@ -124,19 +133,20 @@ async function seedCatalog(database) {
         );
       }
     }
-    for (const { id, alternateTitles } of linkedStories) {
+    for (const { id, alternateTitles } of expansionOnly ? [] : linkedStories) {
       if (!alternateTitles) continue;
       await connection.execute('UPDATE stories SET alternate_titles = ? WHERE id = ? AND alternate_titles IS NULL',
         [JSON.stringify(alternateTitles), id]);
     }
+    return inserted;
   });
 }
 
 const database = createDatabase();
 try {
-  await migrateSchema(database);
-  if (!schemaOnly) await seedCatalog(database);
-  console.log(schemaOnly ? 'MangaVerse schema is ready. Catalog seeding skipped.' : 'MangaVerse schema and starter catalog are ready.');
+  if (!expansionOnly) await migrateSchema(database);
+  if (schemaOnly) console.log('MangaVerse schema is ready. Catalog seeding skipped.');
+  else console.log(`MangaVerse catalog is ready. Added ${await seedCatalog(database)} stories.`);
 } finally {
   await database.end();
 }
