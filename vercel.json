@@ -3,10 +3,18 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [
+  "routes": [
     {
-      "source": "/((?!api(?:/|$)|assets(?:/|$)|_vercel(?:/|$))[^.]*)",
-      "destination": "/index.html"
+      "src": "^(/api(?:/.*)?)$",
+      "dest": "/api/router",
+      "transforms": [
+        { "type": "request.path", "op": "set", "args": "$1" }
+      ]
+    },
+    { "handle": "filesystem" },
+    {
+      "src": "^/((?!api(?:/|$)|assets(?:/|$)|_vercel(?:/|$))[^.]*)$",
+      "dest": "/index.html"
     }
   ]
 }

@@ -22,24 +22,35 @@ async function checkRelease() {
     const endpoint = new URL(path, url);
     assert.equal(endpoint.origin, url.origin, 'Release assets must use the deployment origin.');
     const response = await fetch(endpoint, { headers, redirect: 'manual', signal: AbortSignal.timeout(15000) });
-    assert.equal(response.status, status, `${path} returned HTTP ${response.status}. Check the URL and preview access.`);
+    if (response.status !== status) {
+      const platformDetails = ['x-vercel-error', 'x-vercel-id'].flatMap((name) => {
+        const value = response.headers.get(name);
+        return value && /^[a-z0-9:_-]{1,160}$/i.test(value) ? [`${name}=${value}`] : [];
+      });
+      throw new Error([`${path} returned HTTP ${response.status} (expected ${status}).`, ...platformDetails].join(' '));
+    }
     assert.match(response.headers.get('content-type') ?? '', type, `${path} returned the wrong content type.`);
     return response;
   }
 
   async function json(path, status = 200) {
-    return (await get(path, status, /^application\/json\b/i)).json();
+    const response = await get(path, status, /^application\/json\b/i);
+    assert.equal(response.headers.get('cache-control'), 'no-store', `${path} must not be cached.`);
+    return response.json();
   }
 
-  assert.equal((await json('/api/health')).status, 'ok');
+  const health = await get('/api/health', 200, /^application\/json\b/i);
+  assert.equal(health.headers.get('cache-control'), 'no-store', 'Health responses must not be cached.');
+  const healthBody = await health.json();
+  assert.ok(healthBody?.status === 'ok' && Object.keys(healthBody).length === 1, 'Unexpected health response shape.');
   const { stories } = await json('/api/stories');
   assert.ok(Array.isArray(stories) && stories.length, 'The catalog is empty. Check the database setup.');
-  const linked = stories.find((story) => story.readingProvider);
-  assert.ok(linked, 'The catalog has no titles with reading links.');
-  const storyPath = '/story/' + encodeURIComponent(linked.id);
-  const { story } = await json('/api/stories/' + encodeURIComponent(linked.id));
-  assert.equal(story.id, linked.id);
-  assert.ok(story.sources.some(({ url }) => url.startsWith('https://')), 'The linked story has no HTTPS reading source.');
+  assert.ok(stories.some(({ id }) => id === 'one-piece'), 'The catalog is missing One Piece.');
+  const storyPath = '/story/one-piece';
+  const { story } = await json('/api/stories/one-piece');
+  assert.equal(story.id, 'one-piece');
+  assert.equal(story.title, 'One Piece');
+  assert.ok(story.sources.some(({ url }) => url.startsWith('https://')), 'One Piece has no HTTPS reading source.');
   console.log(`Catalog and database passed (${stories.length} titles).`);
 
   for (const path of ['/', '/browse', storyPath, '/library', '/login', '/forgot-password', '/reset-password', '/settings']) {
@@ -55,9 +66,10 @@ async function checkRelease() {
     }
   }
   console.log('Homepage, direct page loads, and built assets passed.');
-  assert.equal((await json('/api/auth/session')).user, null);
+  assert.deepEqual(await json('/api/auth/session'), { user: null });
   assert.ok((await json('/api/library', 401)).error);
-  assert.ok((await json('/api/missing-release-check', 404)).error);
+  assert.deepEqual(await json('/api/library/history/recent', 401), { error: 'Sign in to continue.' });
+  assert.deepEqual(await json('/api/missing-release-check/nested', 404), { error: 'API endpoint not found.' });
   console.log('Guest session, private library, and API routing passed.');
 }
 
